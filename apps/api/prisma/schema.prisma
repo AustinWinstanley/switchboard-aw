@@ -1,0 +1,237 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  member
+  admin
+  owner
+}
+
+enum ResourceType {
+  room
+  desk
+  equipment
+}
+
+enum BookingStatus {
+  confirmed
+  cancelled
+}
+
+enum LedgerType {
+  purchase
+  booking
+  refund
+  adjustment
+}
+
+enum InvoiceStatus {
+  draft
+  issued
+  paid
+}
+
+model Tenant {
+  id                      String   @id @default(cuid())
+  name                    String
+  slug                    String   @unique
+  timezone                String
+  currency                String   @default("USD")
+  contactEmail            String   @map("contact_email")
+  cancellationWindowHours Int      @default(24) @map("cancellation_window_hours")
+  lateCancelRefundPercent Int      @default(50) @map("late_cancel_refund_percent")
+  maxBookingHours         Int      @default(8) @map("max_booking_hours")
+  taxRate                 Float    @default(0) @map("tax_rate")
+  taxLabel                String   @default("Tax") @map("tax_label")
+  platformFee             Float    @default(0) @map("platform_fee")
+  invoicePrefix           String   @map("invoice_prefix")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+
+  members       Member[]
+  resources     Resource[]
+  bookings      Booking[]
+  ledgerEntries CreditLedger[]
+  invoices      Invoice[]
+  apiKeys       ApiKey[]
+  emails        EmailLog[]
+
+  @@map("tenants")
+}
+
+model Member {
+  id            String    @id @default(cuid())
+  tenantId      String    @map("tenant_id")
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  name          String
+  role          Role      @default(member)
+  creditBalance Int       @default(0) @map("credit_balance")
+  phone         String?
+  company       String?
+  isActive      Boolean   @default(true) @map("is_active")
+  joinedAt      DateTime  @default(now()) @map("joined_at")
+  lastLoginAt   DateTime? @map("last_login_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  bookings      Booking[]
+  ledgerEntries CreditLedger[]
+
+  @@index([tenantId])
+  @@map("members")
+}
+
+model Resource {
+  id               String       @id @default(cuid())
+  tenantId         String       @map("tenant_id")
+  name             String
+  type             ResourceType
+  capacity         Int          @default(1)
+  hourlyCreditCost Int          @map("hourly_credit_cost")
+  hourlyRate       Float        @map("hourly_rate")
+  description      String?
+  floor            String?
+  amenities        String[]     @default([])
+  availableFrom    Int          @default(0) @map("available_from")
+  availableUntil   Int          @default(24) @map("available_until")
+  isActive         Boolean      @default(true) @map("is_active")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id])
+  bookings  Booking[]
+  lineItems InvoiceLineItem[]
+
+  @@unique([tenantId, name])
+  @@map("resources")
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  tenantId      String        @map("tenant_id")
+  resourceId    String        @map("resource_id")
+  memberId      String        @map("member_id")
+  startTime     DateTime      @map("start_time")
+  endTime       DateTime      @map("end_time")
+  attendeeCount Int           @default(1) @map("attendee_count")
+  status        BookingStatus @default(confirmed)
+  title         String?
+  notes         String?
+  creditCost    Int           @map("credit_cost")
+  source        String        @default("web")
+  createdById   String?       @map("created_by_id")
+  cancelledAt   DateTime?     @map("cancelled_at")
+  cancelledById String?       @map("cancelled_by_id")
+  cancelReason  String?       @map("cancel_reason")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  resource      Resource       @relation(fields: [resourceId], references: [id])
+  member        Member         @relation(fields: [memberId], references: [id])
+  ledgerEntries CreditLedger[]
+
+  @@index([tenantId, startTime])
+  @@index([memberId, startTime])
+  @@map("bookings")
+}
+
+model CreditLedger {
+  id          String     @id @default(cuid())
+  tenantId    String     @map("tenant_id")
+  memberId    String     @map("member_id")
+  amount      Int
+  type        LedgerType
+  bookingId   String?    @map("booking_id")
+  note        String?
+  createdById String?    @map("created_by_id")
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id])
+  member  Member   @relation(fields: [memberId], references: [id])
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@index([memberId, createdAt])
+  @@map("credit_ledger")
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  tenantId    String        @map("tenant_id")
+  number      String        @unique
+  periodStart DateTime      @map("period_start") @db.Date
+  periodEnd   DateTime      @map("period_end") @db.Date
+  status      InvoiceStatus @default(issued)
+  currency    String
+  subtotal    Float
+  tax         Float
+  total       Float
+  taxRate     Float         @map("tax_rate")
+  taxLabel    String        @map("tax_label")
+  issuedAt    DateTime?     @map("issued_at")
+  paidAt      DateTime?     @map("paid_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id])
+  lineItems InvoiceLineItem[]
+
+  @@unique([tenantId, periodStart])
+  @@map("invoices")
+}
+
+model InvoiceLineItem {
+  id          String  @id @default(cuid())
+  invoiceId   String  @map("invoice_id")
+  resourceId  String? @map("resource_id")
+  description String
+  quantity    Float
+  unitPrice   Float   @map("unit_price")
+  amount      Float
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  invoice  Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  resource Resource? @relation(fields: [resourceId], references: [id])
+
+  @@index([invoiceId])
+  @@map("invoice_line_items")
+}
+
+model ApiKey {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  name        String
+  prefix      String
+  keyHash     String    @unique @map("key_hash")
+  createdById String?   @map("created_by_id")
+  lastUsedAt  DateTime? @map("last_used_at")
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("api_keys")
+}
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  tenantId  String?  @map("tenant_id")
+  toAddress String   @map("to_address")
+  subject   String
+  status    String   @default("sent")
+  error     String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@map("email_log")
+}

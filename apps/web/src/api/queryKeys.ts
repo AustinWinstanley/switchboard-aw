@@ -1,0 +1,56 @@
+import type { BookingStatus, ResourceType } from '@switchboard/shared';
+
+export interface ResourceListFilters {
+  type?: ResourceType;
+  includeInactive?: boolean;
+}
+
+export type BookingWhen = 'upcoming' | 'past' | 'all';
+
+export interface MyBookingsParams {
+  when: BookingWhen;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminBookingsParams {
+  // ISO instants, compared against the booking start.
+  from?: string;
+  to?: string;
+  resourceId?: string;
+  memberId?: string;
+  status?: BookingStatus;
+  page: number;
+  pageSize: number;
+}
+
+export const queryKeys = {
+  me: ['auth', 'me'] as const,
+  dashboard: ['dashboard'] as const,
+  tenant: ['tenant', 'settings'] as const,
+  apiKeys: ['tenant', 'api-keys'] as const,
+  emails: (page: number, pageSize: number) => ['tenant', 'emails', page, pageSize] as const,
+  credits: ['credits'] as const,
+  resources: {
+    all: ['resources'] as const,
+    list: (filters: ResourceListFilters) => ['resources', 'list', filters] as const,
+    calendar: (id: string, weekStart: string) => ['resources', 'calendar', id, weekStart] as const,
+    availability: (id: string, date: string) => ['resources', 'availability', id, date] as const,
+  },
+  bookings: {
+    all: ['bookings'] as const,
+    mine: (params: MyBookingsParams) => ['bookings', 'mine', params] as const,
+    admin: (params: AdminBookingsParams) => ['bookings', 'admin', params] as const,
+    detail: (id: string) => ['bookings', 'detail', id] as const,
+  },
+  members: {
+    all: ['members'] as const,
+    list: ['members', 'list'] as const,
+    detail: (id: string) => ['members', 'detail', id] as const,
+  },
+  invoices: {
+    all: ['invoices'] as const,
+    list: ['invoices', 'list'] as const,
+    detail: (id: string) => ['invoices', 'detail', id] as const,
+  },
+};

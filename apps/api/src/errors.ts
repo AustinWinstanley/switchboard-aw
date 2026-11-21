@@ -1,0 +1,93 @@
+import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
+import { ZodError } from 'zod';
+
+export class AppError extends Error {
+  readonly statusCode: number;
+  readonly code: string;
+  readonly details?: unknown;
+
+  constructor(statusCode: number, code: string, message: string, details?: unknown) {
+    super(message);
+    this.name = 'AppError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export const validationError = (message: string, details?: unknown) =>
+  new AppError(400, 'VALIDATION_ERROR', message, details);
+
+export const unauthorized = (message = 'Authentication required') =>
+  new AppError(401, 'UNAUTHORIZED', message);
+
+export const forbidden = (message = 'You do not have permission to do that') =>
+  new AppError(403, 'FORBIDDEN', message);
+
+export const notFound = (code: string, message: string) => new AppError(404, code, message);
+
+export const conflict = (code: string, message: string, details?: unknown) =>
+  new AppError(409, code, message, details);
+
+function formatZodIssues(error: ZodError) {
+  return error.issues.map((issue) => ({
+    path: issue.path.join('.'),
+    message: issue.message,
+  }));
+}
+
+export function errorHandler(
+  error: FastifyError | AppError | ZodError,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  if (error instanceof AppError) {
+    return reply.status(error.statusCode).send({
+      error: {
+        code: error.code,
+        message: error.message,
+        ...(error.details !== undefined ? { details: error.details } : {}),
+      },
+    });
+  }
+
+  if (error instanceof ZodError) {
+    const issues = formatZodIssues(error);
+    return reply.status(400).send({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: issues[0]
+          ? `${issues[0].path || 'body'}: ${issues[0].message}`
+          : 'Invalid request',
+        details: issues,
+      },
+    });
+  }
+
+  const statusCode = (error as FastifyError).statusCode ?? 500;
+  if (statusCode >= 500) {
+    request.log.error({ err: error }, 'unhandled error');
+  }
+
+  return reply.status(statusCode).send({
+    statusCode,
+    error: statusText(statusCode),
+    message: statusCode >= 500 ? 'Something went wrong' : error.message,
+  });
+}
+
+const STATUS_TEXT: Record<number, string> = {
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  402: 'Payment Required',
+  403: 'Forbidden',
+  404: 'Not Found',
+  409: 'Conflict',
+  422: 'Unprocessable Entity',
+  429: 'Too Many Requests',
+  500: 'Internal Server Error',
+};
+
+export function statusText(statusCode: number): string {
+  return STATUS_TEXT[statusCode] ?? 'Error';
+}

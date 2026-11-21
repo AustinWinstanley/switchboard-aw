@@ -1,0 +1,199 @@
+# Switchboard
+
+Booking and billing for coworking spaces and studios. Each workspace (tenant) has members, bookable
+resources (rooms, desks, equipment) and prepaid credits. Members spend credits to book; admins manage
+members, credits and invoices.
+
+```
+apps/api         Fastify + Prisma API (Postgres 16)
+apps/web         React + Vite front end
+packages/shared  Types, validation schemas and helpers used by both
+e2e              Playwright smoke tests
+```
+
+## Getting started
+
+You need Docker and `make`. For tests, linting and editor support you also need Node 26 and
+pnpm 10 (`npm install -g pnpm@10.26.0`). The dev container in `.devcontainer/` has all of it and
+works in GitHub Codespaces and VS Code.
+
+```sh
+make up      # build and start db, api, web and mailpit; waits until everything is healthy
+make reset   # drop the database, run migrations, load seed data
+```
+
+To run Prisma commands or the API outside Docker, copy `apps/api/.env.example` to `apps/api/.env`.
+
+Then open:
+
+| What     | URL                                                               |
+| -------- | ----------------------------------------------------------------- |
+| Web app  | http://localhost:5173                                             |
+| API      | http://localhost:3000/api                                         |
+| Mailpit  | http://localhost:8025                                             |
+| Postgres | `postgresql://switchboard:switchboard@localhost:5432/switchboard` |
+
+The API and web containers mount `apps/*/src` and `packages/shared/src`, so edits reload without a
+rebuild. File changes are picked up by polling, which works on every Docker setup; set
+`USE_POLLING=false` before `make up` to use native file events instead. After changing dependencies or
+the Prisma schema, run `make up` again.
+
+### Make targets
+
+| Target           | What it does                                                     |
+| ---------------- | ---------------------------------------------------------------- |
+| `make up`        | Build and start the stack                                        |
+| `make down`      | Stop the stack                                                   |
+| `make reset`     | Drop the database, re-run migrations, load the seed data         |
+| `make test`      | API tests (Vitest + Supertest) against the `switchboard_test` db |
+| `make e2e`       | Playwright smoke tests against the running stack                 |
+| `make lint`      | ESLint                                                           |
+| `make typecheck` | `tsc --noEmit` in every package                                  |
+| `make logs`      | Tail the api and web logs                                        |
+
+If the default ports clash with something else, set `API_PORT`, `WEB_PORT`, `DB_PORT`, `MAILPIT_PORT`
+or `SMTP_PORT` before `make up`.
+
+## Seed data
+
+`make reset` loads the same data every time: three workspaces, about 60 members, 25 resources, 4,000
+bookings between August 2026 and January 2027, and invoices for August to October 2026.
+
+Every seeded account uses the password **`Switchboard123!`**.
+
+| Workspace               | Timezone         | Owner                        | Admin                        | Member                        |
+| ----------------------- | ---------------- | ---------------------------- | ---------------------------- | ----------------------------- |
+| Harbor & Pine Workspace | America/New_York | owner@harborpine.example.com | admin@harborpine.example.com | member@harborpine.example.com |
+| Fernhill Studios        | Europe/London    | owner@fernhill.example.com   | admin@fernhill.example.com   | member@fernhill.example.com   |
+| Southbank Collective    | Australia/Sydney | owner@southbank.example.com  | admin@southbank.example.com  | member@southbank.example.com  |
+
+Public API keys:
+
+| Workspace               | Key                                    |
+| ----------------------- | -------------------------------------- |
+| Harbor & Pine Workspace | `sw_live_hpw_4f1c9a7e2b6d8035a1c4e7f9` |
+| Harbor & Pine Workspace | `sw_live_hpw_b82e5d10c3f7496ea0d2c5b8` |
+| Fernhill Studios        | `sw_live_fhs_7a3e0c9d5b1f4826e9c0a7d3` |
+| Fernhill Studios        | `sw_live_fhs_e15b8f02d6a94c37b0e8f1a6` |
+| Southbank Collective    | `sw_live_sbc_2d9f6a1c8e03b745f6a2d9c1` |
+| Southbank Collective    | `sw_live_sbc_c40a7e3b9d15f862a7c3e0b4` |
+
+## How it works
+
+- **Roles.** `member`, `admin` and `owner`, per workspace. Admins manage resources, members, credits
+  and invoices. Owners can also manage API keys.
+- **Credits.** Every change to a member's credits is a row in `credit_ledger`. `members.credit_balance`
+  is the running total and is updated whenever a ledger row is written.
+- **Bookings.** A booking is `confirmed` or `cancelled`. Two confirmed bookings on the same resource
+  must never overlap. Bookings start and end on the hour or half hour and cost
+  `hourly credit cost x hours`, rounded up to a whole credit.
+- **Invoices.** After each month ends an invoice is generated per workspace: the platform
+  subscription plus one line per resource for the hours booked that month, plus tax.
+- **Email.** Booking confirmations and other notices go to Mailpit in development.
+- **Times.** The database stores UTC. Each workspace has a timezone and the UI always shows
+  workspace-local time.
+
+## API
+
+All `/api` routes except login take `Authorization: Bearer <token>`.
+
+### Auth
+
+| Method | Path                        | Notes                                             |
+| ------ | --------------------------- | ------------------------------------------------- |
+| POST   | `/api/auth/login`           | `{ email, password }` → `{ token, user, tenant }` |
+| POST   | `/api/auth/refresh`         | Exchange a token for a fresh one                  |
+| GET    | `/api/auth/me`              | Current user and workspace                        |
+| PATCH  | `/api/auth/me`              | Update name, phone, company                       |
+| POST   | `/api/auth/change-password` | `{ currentPassword, newPassword }`                |
+
+### Resources
+
+| Method | Path                              | Notes                                         |
+| ------ | --------------------------------- | --------------------------------------------- |
+| GET    | `/api/resources`                  | `?type=room\|desk\|equipment`                 |
+| GET    | `/api/resources/:id`              |                                               |
+| POST   | `/api/resources`                  | Admin                                         |
+| PATCH  | `/api/resources/:id`              | Admin                                         |
+| GET    | `/api/resources/:id/calendar`     | `?from=YYYY-MM-DD&to=YYYY-MM-DD`              |
+| GET    | `/api/resources/:id/availability` | `?date=YYYY-MM-DD`, half-hour slots for a day |
+
+### Bookings
+
+| Method | Path                             | Notes                                                                                                    |
+| ------ | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/bookings`                  | Own bookings. `?when=upcoming\|past\|all&resourceId=`                                                    |
+| POST   | `/api/bookings`                  | `{ resourceId, startTime, endTime, attendeeCount, title?, notes?, memberId? }`, times as UTC ISO strings |
+| GET    | `/api/bookings/:id`              |                                                                                                          |
+| PATCH  | `/api/bookings/:id`              | Title, notes, attendee count                                                                             |
+| GET    | `/api/admin/bookings`            | Admin. `?from=&to=&resourceId=&memberId=&status=`                                                        |
+| POST   | `/api/admin/bookings/:id/cancel` | Admin. Refunds the booking in full                                                                       |
+
+### Members, credits, invoices, workspace
+
+| Method | Path                       | Notes                                              |
+| ------ | -------------------------- | -------------------------------------------------- |
+| GET    | `/api/members`             | Admin                                              |
+| GET    | `/api/members/:id`         | Admin. Includes ledger and recent bookings         |
+| POST   | `/api/members`             | Admin                                              |
+| PATCH  | `/api/members/:id`         | Admin                                              |
+| POST   | `/api/members/:id/credits` | Admin. `{ amount, type, note? }`                   |
+| GET    | `/api/credits`             | Own balance and ledger                             |
+| GET    | `/api/invoices`            | Admin                                              |
+| GET    | `/api/invoices/:id`        | Admin                                              |
+| POST   | `/api/invoices/generate`   | Admin. `{ month: "YYYY-MM" }`                      |
+| PATCH  | `/api/invoices/:id`        | Admin. `{ status: "paid" }`                        |
+| POST   | `/api/invoices/:id/send`   | Admin. Emails the invoice to the workspace contact |
+| GET    | `/api/tenant`              | Workspace settings                                 |
+| PATCH  | `/api/tenant`              | Admin                                              |
+| GET    | `/api/tenant/api-keys`     | Admin                                              |
+| POST   | `/api/tenant/api-keys`     | Owner                                              |
+| DELETE | `/api/tenant/api-keys/:id` | Owner                                              |
+
+### Errors
+
+Errors are returned as:
+
+```json
+{
+  "error": {
+    "code": "BOOKING_CONFLICT",
+    "message": "Atrium is already booked from 10:00 AM to 11:00 AM"
+  }
+}
+```
+
+### Public API
+
+For partner integrations (website widgets, reception tablets). Authenticate with a workspace API key
+in the `X-API-Key` header. Base path: `/public/v1`.
+
+`GET /public/v1/resources` lists the workspace's active resources and its timezone.
+
+`POST /public/v1/bookings` creates a booking for a member, identified by email:
+
+```sh
+curl -X POST http://localhost:3000/public/v1/bookings \
+  -H 'X-API-Key: sw_live_fhs_7a3e0c9d5b1f4826e9c0a7d3' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "resourceId": "<resource id>",
+    "memberEmail": "member@fernhill.example.com",
+    "startTime": "2027-02-10T14:00:00",
+    "endTime": "2027-02-10T15:30:00",
+    "attendeeCount": 1
+  }'
+```
+
+`startTime` and `endTime` are local times in the workspace's timezone, without an offset. The member is
+charged credits and emailed a confirmation exactly as if they had booked in the web app.
+
+## Tests
+
+```sh
+make test    # needs the db service running; uses a separate switchboard_test database
+make e2e     # needs the full stack running with seed data (make up && make reset)
+```
+
+API tests live in `apps/api/test` and build their own fixtures. The Playwright tests in `e2e/` log in
+with the seed accounts above.

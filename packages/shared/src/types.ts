@@ -1,0 +1,292 @@
+import type {
+  BookingSource,
+  BookingStatus,
+  InvoiceStatus,
+  LedgerType,
+  ResourceType,
+  Role,
+} from './constants';
+
+/** All timestamps on the wire are ISO 8601 strings in UTC unless noted. */
+export type IsoDateTime = string;
+/** Calendar date, `YYYY-MM-DD`, in the tenant's timezone. */
+export type LocalDate = string;
+
+export interface TenantSummary {
+  id: string;
+  name: string;
+  slug: string;
+  timezone: string;
+  currency: string;
+}
+
+export interface TenantSettings extends TenantSummary {
+  contactEmail: string;
+  cancellationWindowHours: number;
+  lateCancelRefundPercent: number;
+  maxBookingHours: number;
+  taxRate: number;
+  taxLabel: string;
+}
+
+export interface AuthUser {
+  id: string;
+  tenantId: string;
+  email: string;
+  name: string;
+  role: Role;
+  creditBalance: number;
+  phone: string | null;
+  company: string | null;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: AuthUser;
+  tenant: TenantSummary;
+}
+
+export interface MeResponse {
+  user: AuthUser;
+  tenant: TenantSummary;
+}
+
+export interface ResourceDto {
+  id: string;
+  name: string;
+  type: ResourceType;
+  capacity: number;
+  hourlyCreditCost: number;
+  hourlyRate: number;
+  description: string | null;
+  floor: string | null;
+  amenities: string[];
+  /** First bookable hour of the day (0-23), tenant local time. */
+  availableFrom: number;
+  /** Hour the resource closes (1-24), tenant local time. */
+  availableUntil: number;
+  isActive: boolean;
+}
+
+export interface ResourceListItem extends ResourceDto {
+  upcomingBookings: number;
+  nextBookingAt: IsoDateTime | null;
+  bookedHoursThisWeek: number;
+}
+
+export interface BookingDto {
+  id: string;
+  resourceId: string;
+  resourceName: string;
+  memberId: string;
+  memberName: string;
+  startTime: IsoDateTime;
+  endTime: IsoDateTime;
+  attendeeCount: number;
+  status: BookingStatus;
+  title: string | null;
+  notes: string | null;
+  creditCost: number;
+  source: BookingSource;
+  createdAt: IsoDateTime;
+  cancelledAt: IsoDateTime | null;
+}
+
+export interface BookingListResponse {
+  items: BookingDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface CalendarBooking {
+  id: string;
+  memberId: string;
+  memberName: string;
+  title: string | null;
+  startTime: IsoDateTime;
+  endTime: IsoDateTime;
+  attendeeCount: number;
+  status: BookingStatus;
+  isMine: boolean;
+}
+
+export interface CalendarDay {
+  date: LocalDate;
+  bookings: CalendarBooking[];
+}
+
+export interface CalendarResponse {
+  resource: ResourceDto;
+  timezone: string;
+  weekStart: LocalDate;
+  weekEnd: LocalDate;
+  days: CalendarDay[];
+}
+
+export interface AvailabilitySlot {
+  start: IsoDateTime;
+  end: IsoDateTime;
+  available: boolean;
+  bookedBy: string | null;
+}
+
+export interface AvailabilityResponse {
+  resourceId: string;
+  date: LocalDate;
+  timezone: string;
+  slots: AvailabilitySlot[];
+  bookedMinutes: number;
+  openMinutes: number;
+}
+
+export interface MemberDto {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  creditBalance: number;
+  phone: string | null;
+  company: string | null;
+  isActive: boolean;
+  joinedAt: IsoDateTime;
+}
+
+export interface MemberListItem extends MemberDto {
+  bookingCount: number;
+  upcomingCount: number;
+  lastBookingAt: IsoDateTime | null;
+}
+
+export interface LedgerEntryDto {
+  id: string;
+  amount: number;
+  type: LedgerType;
+  note: string | null;
+  bookingId: string | null;
+  createdAt: IsoDateTime;
+  createdByName: string | null;
+}
+
+export interface MemberDetail extends MemberDto {
+  ledger: LedgerEntryDto[];
+  recentBookings: BookingDto[];
+}
+
+export interface CreditSummary {
+  balance: number;
+  purchased: number;
+  spent: number;
+  refunded: number;
+  entries: LedgerEntryDto[];
+}
+
+export interface InvoiceLineItemDto {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
+export interface InvoiceDto {
+  id: string;
+  number: string;
+  periodStart: LocalDate;
+  periodEnd: LocalDate;
+  status: InvoiceStatus;
+  subtotal: number;
+  tax: number;
+  total: number;
+  currency: string;
+  issuedAt: IsoDateTime | null;
+  paidAt: IsoDateTime | null;
+}
+
+export interface InvoiceDetail extends InvoiceDto {
+  taxLabel: string;
+  taxRate: number;
+  lineItems: InvoiceLineItemDto[];
+}
+
+export interface ApiKeyDto {
+  id: string;
+  name: string;
+  prefix: string;
+  createdAt: IsoDateTime;
+  lastUsedAt: IsoDateTime | null;
+  revokedAt: IsoDateTime | null;
+}
+
+export interface CreatedApiKey extends ApiKeyDto {
+  /** Full key. Only returned once, at creation. */
+  key: string;
+}
+
+/** Error body used by the auth, resource and booking routes. */
+export interface ApiErrorBody {
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}
+
+/** Error body used by the remaining routes. */
+export interface LegacyErrorBody {
+  statusCode: number;
+  error: string;
+  message: string;
+}
+
+export interface PersonalSummary {
+  creditBalance: number;
+  upcomingBookings: BookingDto[];
+  bookingsThisMonth: number;
+  creditsSpentThisMonth: number;
+}
+
+export interface ResourceUsageSummary {
+  resourceId: string;
+  resourceName: string;
+  bookings: number;
+  bookedHours: number;
+}
+
+export interface WorkspaceSummary {
+  today: LocalDate;
+  bookingsToday: number;
+  bookedHoursToday: number;
+  bookingsNext7Days: number;
+  activeMembers: number;
+  creditsSoldThisMonth: number;
+  creditsSpentThisMonth: number;
+  creditsRefundedThisMonth: number;
+  /** Most-booked resources in the current week, busiest first. */
+  busiestResources: ResourceUsageSummary[];
+  todaysBookings: BookingDto[];
+}
+
+export interface DashboardResponse {
+  personal: PersonalSummary;
+  /** Only present for admins and owners. */
+  workspace: WorkspaceSummary | null;
+}
+
+export type EmailStatus = 'sent' | 'failed';
+
+export interface EmailLogDto {
+  id: string;
+  to: string;
+  subject: string;
+  status: EmailStatus;
+  error: string | null;
+  createdAt: IsoDateTime;
+}
+
+export interface EmailLogResponse {
+  items: EmailLogDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

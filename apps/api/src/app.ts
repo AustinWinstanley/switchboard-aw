@@ -1,0 +1,72 @@
+import cors from '@fastify/cors';
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import { config } from './config';
+import { errorHandler } from './errors';
+import { HttpError } from './lib/httpErrors';
+import { registerApiKeyAuth } from './plugins/apiKey';
+import { registerAuth } from './plugins/auth';
+import { authRoutes } from './routes/auth';
+import { bookingRoutes } from './routes/bookings';
+import { creditRoutes } from './routes/credits';
+import { dashboardRoutes } from './routes/dashboard';
+import { healthRoutes } from './routes/health';
+import { invoiceRoutes } from './routes/invoices';
+import { memberRoutes } from './routes/members';
+import { publicApiRoutes } from './routes/publicApi';
+import { resourceRoutes } from './routes/resources';
+import { tenantRoutes } from './routes/tenant';
+
+function loggerOptions() {
+  if (config.logLevel === 'silent') return false;
+  if (config.isProduction) return { level: config.logLevel };
+  return {
+    level: config.logLevel,
+    transport: {
+      target: 'pino-pretty',
+      options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname', singleLine: true },
+    },
+  };
+}
+
+export async function buildApp(): Promise<FastifyInstance> {
+  const app = Fastify({ logger: loggerOptions() });
+
+  await app.register(cors, { origin: config.corsOrigins });
+
+  registerAuth(app);
+  registerApiKeyAuth(app);
+
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof HttpError) {
+      return reply.status(error.statusCode).send(error.toJSON());
+    }
+    return errorHandler(error as FastifyError, request, reply);
+  });
+
+  app.setNotFoundHandler((request, reply) => {
+    reply.code(404).send({
+      statusCode: 404,
+      error: 'Not Found',
+      message: `Route ${request.method} ${request.url} not found`,
+    });
+  });
+
+  await app.register(
+    async (api) => {
+      await api.register(healthRoutes);
+      await api.register(authRoutes);
+      await api.register(tenantRoutes);
+      await api.register(resourceRoutes);
+      await api.register(bookingRoutes);
+      await api.register(memberRoutes);
+      await api.register(creditRoutes);
+      await api.register(dashboardRoutes);
+      await api.register(invoiceRoutes);
+    },
+    { prefix: '/api' },
+  );
+
+  await app.register(publicApiRoutes, { prefix: '/public/v1' });
+
+  return app;
+}
