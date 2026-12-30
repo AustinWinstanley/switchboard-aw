@@ -17,13 +17,14 @@ import type { ApiClient } from '../plugins/apiKey';
 import type { AuthContext } from '../plugins/auth';
 import { toBookingDto } from '../serializers';
 import { notifyBookingCreated, sendCancellationNotice } from './bookingNotifications';
-import { isOnSlotBoundary, validateAttendeeCount, validateBookingWindow } from './bookingRules';
+import { assertFitsCapacity, isOnSlotBoundary, validateBookingWindow } from './bookingRules';
 import {
   cancelBooking,
   fullRefund,
   inactiveMemberError,
   inactiveResourceError,
   insertBooking,
+  lockResources,
   type BookingWithRelations,
   type NewBooking,
 } from './bookingWrites';
@@ -112,16 +113,13 @@ export async function createBooking(
     allowPast: hasRole(actor.role, 'admin'),
   });
 
-  const attendeeCount = input.attendeeCount ?? 1;
-  validateAttendeeCount(attendeeCount);
-
   return bookAndNotify({
     tenant,
     resource,
     member,
     start,
     end,
-    attendeeCount,
+    attendeeCount: input.attendeeCount ?? 1,
     title: input.title,
     notes: input.notes,
     source: onBehalf ? 'admin' : 'web',
@@ -173,16 +171,13 @@ export async function createBookingFromApi(
     throw validationError('Bookings cannot start in the past');
   }
 
-  const attendeeCount = input.attendeeCount ?? 1;
-  validateAttendeeCount(attendeeCount);
-
   return bookAndNotify({
     tenant,
     resource,
     member,
     start,
     end,
-    attendeeCount,
+    attendeeCount: input.attendeeCount ?? 1,
     title: input.title,
     notes: input.notes,
     source: 'api',
@@ -215,15 +210,23 @@ export async function updateBooking(
   const data: Prisma.BookingUpdateInput = {};
   if (input.title !== undefined) data.title = input.title?.trim() || null;
   if (input.notes !== undefined) data.notes = input.notes?.trim() || null;
-  if (input.attendeeCount !== undefined) {
-    validateAttendeeCount(input.attendeeCount);
-    data.attendeeCount = input.attendeeCount;
-  }
 
-  const updated = await prisma.booking.update({
-    where: { id: booking.id },
-    data,
-    include: { resource: true, member: true },
+  const updated = await prisma.$transaction(async (tx) => {
+    await lockResources(tx, [booking.resourceId]);
+    const current = await tx.booking.findUniqueOrThrow({
+      where: { id: booking.id },
+      include: { resource: true },
+    });
+    // A booking that was already over capacity can still have its title or notes edited.
+    if (input.attendeeCount !== undefined && input.attendeeCount !== current.attendeeCount) {
+      assertFitsCapacity(current.resource, input.attendeeCount);
+      data.attendeeCount = input.attendeeCount;
+    }
+    return tx.booking.update({
+      where: { id: booking.id },
+      data,
+      include: { resource: true, member: true },
+    });
   });
   return toBookingDto(updated);
 }

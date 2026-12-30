@@ -5,6 +5,7 @@ import { formatCredits, updateBookingSchema, type BookingDto } from '@switchboar
 import { useMyBookings, useUpdateBooking } from '../../api/bookings';
 import { errorMessage } from '../../api/client';
 import type { BookingWhen } from '../../api/queryKeys';
+import { useResources } from '../../api/resources';
 import { useSession } from '../../auth/AuthContext';
 import { Alert, QueryError } from '../../components/Alert';
 import { BookingStatusBadge } from '../../components/Badge';
@@ -135,6 +136,8 @@ export function MyBookingsPage() {
 function EditBookingModal({ booking, onClose }: { booking: BookingDto; onClose: () => void }) {
   const toast = useToast();
   const updateBooking = useUpdateBooking();
+  const resources = useResources();
+  const resource = resources.data?.find((item) => item.id === booking.resourceId);
   const form = useForm({
     title: booking.title ?? '',
     notes: booking.notes ?? '',
@@ -170,7 +173,13 @@ function EditBookingModal({ booking, onClose }: { booking: BookingDto; onClose: 
         {updateBooking.isError && <Alert>{errorMessage(updateBooking.error)}</Alert>}
         <TextField label="Title" optional data-autofocus maxLength={140} {...form.field('title')} />
         <TextAreaField label="Notes" optional maxLength={2000} {...form.field('notes')} />
-        <TextField label="Attendees" type="number" min={1} {...form.field('attendeeCount')} />
+        <TextField
+          label="Attendees"
+          type="number"
+          min={1}
+          hint={resource && `Capacity: ${resource.capacity}`}
+          {...form.field('attendeeCount')}
+        />
         <ModalActions>
           <Button variant="secondary" onClick={onClose} disabled={updateBooking.isPending}>
             Cancel

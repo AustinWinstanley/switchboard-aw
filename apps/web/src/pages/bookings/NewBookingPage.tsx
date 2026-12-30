@@ -113,6 +113,8 @@ export function NewBookingPage() {
     const count = toNumber(attendeeCount);
     if (!Number.isInteger(count) || count < 1) {
       found.attendeeCount = 'Enter at least 1 attendee';
+    } else if (resource && count > resource.capacity) {
+      found.attendeeCount = `${resource.name} has a capacity of ${resource.capacity}`;
     }
     return found;
   }
@@ -228,7 +230,13 @@ export function NewBookingPage() {
                 onChange={(event) => setDuration(Number(event.target.value))}
                 error={form.errors.duration}
               />
-              <TextField label="Attendees" type="number" min={1} {...form.field('attendeeCount')} />
+              <TextField
+                label="Attendees"
+                type="number"
+                min={1}
+                hint={resource && `Capacity: ${resource.capacity}`}
+                {...form.field('attendeeCount')}
+              />
             </div>
 
             <TextField label="Title" optional maxLength={140} {...form.field('title')} />

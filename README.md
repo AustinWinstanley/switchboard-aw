@@ -136,6 +136,9 @@ All `/api` routes except login take `Authorization: Bearer <token>`.
 | GET    | `/api/admin/bookings/export`     | Admin. `?from=YYYY-MM-DD&to=YYYY-MM-DD`, both required. See [Bookings export](#bookings-export)          |
 | POST   | `/api/admin/bookings/:id/cancel` | Admin. Refunds the booking in full                                                                       |
 
+`attendeeCount` cannot be more than the resource's capacity. This also applies when a booking's count is
+changed, and to bookings made through the public API.
+
 #### Bookings export
 
 `GET /api/admin/bookings/export` (or **All bookings → Export CSV** in the web app) downloads every
