@@ -24,7 +24,7 @@ export async function createTestApp(): Promise<FastifyInstance> {
 
 export async function resetDatabase(): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE email_log, invoice_line_items, invoices, credit_ledger, bookings, api_key_rate_limits, api_keys, resources, members, tenants CASCADE',
+    'TRUNCATE TABLE login_failures, email_log, invoice_line_items, invoices, credit_ledger, bookings, api_key_rate_limits, api_keys, resources, members, tenants CASCADE',
   );
 }
 

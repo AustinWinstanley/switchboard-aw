@@ -305,3 +305,14 @@ model EmailLog {
   @@index([tenantId, createdAt])
   @@map("email_log")
 }
+
+/// Recent failed sign-ins for one address. See services/loginThrottle.ts.
+model LoginFailure {
+  /// Never the address itself, so that deleting a member leaves nothing here.
+  emailHash String   @id @map("email_hash")
+  failures  Int
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("login_failures")
+}

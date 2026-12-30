@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -13,6 +14,7 @@ import { hashPassword, verifyPassword } from '../lib/password';
 import { signToken } from '../lib/tokens';
 import { authenticate } from '../plugins/auth';
 import { toAuthUser, toTenantSummary } from '../serializers';
+import { assertLoginAllowed, recordLoginFailure } from '../services/loginThrottle';
 
 /**
  * For updates that only match an active member. The account can be deactivated or deleted while the
@@ -26,18 +28,24 @@ function endSessionIfGone(err: unknown): never {
 }
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
+  /** Compared when an address has no account, so that the reply takes as long as for one that has. */
+  const noAccountHash = await hashPassword(randomUUID());
+
   app.post('/auth/login', async (request): Promise<LoginResponse> => {
     const { email, password } = loginSchema.parse(request.body);
+    await assertLoginAllowed(email);
 
     const member = await prisma.member.findUnique({
       where: { email },
       include: { tenant: true },
     });
-    const invalid = new AppError(401, 'INVALID_CREDENTIALS', 'Incorrect email or password');
-    if (!member) throw invalid;
-
-    const matches = await verifyPassword(password, member.passwordHash);
-    if (!matches) throw invalid;
+    const matches = await verifyPassword(password, member?.passwordHash ?? noAccountHash);
+    if (!member || !matches) {
+      await recordLoginFailure(email);
+      throw new AppError(401, 'INVALID_CREDENTIALS', 'Incorrect email or password');
+    }
+    // Again, because other guesses may have failed while this one was being checked.
+    await assertLoginAllowed(email);
     if (!member.isActive) {
       throw new AppError(403, 'ACCOUNT_DISABLED', 'This account has been deactivated');
     }
