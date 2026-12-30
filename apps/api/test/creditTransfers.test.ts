@@ -281,13 +281,13 @@ describe('transferring credits', () => {
         const sender = await createMember(tenant, 'member', { id: senderId, creditBalance: 10 });
         const recipient = await createMember(tenant, 'member', {
           id: recipientId,
-          // The largest value the column holds, so adding to it fails in the database.
+          // The largest value the column holds, so nothing can be added to it.
           creditBalance: MAX_INT,
         });
 
         const response = await transfer(sender, { email: recipient.email, amount: 1 });
 
-        expect(response.status).toBe(500);
+        expect(response.status).toBe(400);
         expect(await creditTotals(sender.id)).toEqual({ balance: 10, ledger: 10 });
         expect(await creditTotals(recipient.id)).toEqual({ balance: MAX_INT, ledger: MAX_INT });
       },

@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import { RESOURCE_TYPES, type ResourceType } from '@switchboard/shared';
 import { AppError, statusText } from '../errors';
 import { prisma } from '../db';
 import { authenticateApiKey, recordApiKeyUsage } from '../plugins/apiKey';
@@ -19,13 +20,17 @@ export async function publicApiRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('onRequest', enforceApiKeyRateLimit);
   app.addHook('onRequest', recordApiKeyUsage);
 
-  app.get<{ Querystring: { type?: string } }>('/resources', async (request) => {
+  app.get<{ Querystring: { type?: string } }>('/resources', async (request, reply) => {
     const tenant = request.apiClient.tenant;
+    const { type } = request.query;
+    if (type && !RESOURCE_TYPES.includes(type as ResourceType)) {
+      return fail(reply, 400, `type must be one of ${RESOURCE_TYPES.join(', ')}`);
+    }
     const resources = await prisma.resource.findMany({
       where: {
         tenantId: tenant.id,
         isActive: true,
-        ...(request.query.type ? { type: request.query.type as never } : {}),
+        ...(type ? { type: type as ResourceType } : {}),
       },
       orderBy: { name: 'asc' },
     });

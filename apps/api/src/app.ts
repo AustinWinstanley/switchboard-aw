@@ -8,6 +8,7 @@ import { config } from './config';
 import { errorHandler } from './errors';
 import { HttpError } from './lib/httpErrors';
 import { loggerOptions } from './lib/logging';
+import { requireStorableText } from './lib/storableText';
 import { registerApiKeyAuth } from './plugins/apiKey';
 import { registerAuth } from './plugins/auth';
 import { authRoutes } from './routes/auth';
@@ -37,6 +38,7 @@ export async function buildApp({
 
   registerAuth(app);
   registerApiKeyAuth(app);
+  app.addHook('preValidation', requireStorableText);
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof HttpError) {

@@ -1,5 +1,6 @@
 import type { CreditLedger, LedgerType, Member, Prisma } from '@prisma/client';
-import { memberDeleted } from '../errors';
+import { MAX_CREDITS } from '@switchboard/shared';
+import { memberDeleted, validationError } from '../errors';
 
 export const OPENING_BALANCE_NOTE = 'Starting balance';
 
@@ -45,13 +46,17 @@ export async function applyCredits(
       id: memberId,
       tenantId,
       deletedAt: null,
-      ...(amount < 0 ? { creditBalance: { gte: -amount } } : {}),
+      creditBalance: amount < 0 ? { gte: -amount } : { lte: MAX_CREDITS - amount },
     },
     data: { creditBalance: { increment: amount } },
   });
   if (!member) {
     const current = await tx.member.findFirstOrThrow({ where: { id: memberId, tenantId } });
     if (current.deletedAt) throw memberDeleted();
+    if (amount > 0) {
+      const most = MAX_CREDITS.toLocaleString('en-US');
+      throw validationError(`A balance cannot be more than ${most} credits`);
+    }
     throw new InsufficientCreditsError(current.creditBalance);
   }
 

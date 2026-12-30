@@ -51,9 +51,9 @@ Found outside the backlog.
 | UP-11 | deferred | Regenerating an issued invoice applies current rates, not the rates at the time. |
 | UP-12 | fixed | The monthly invoice job, run at 00:00 UTC on the 1st, billed New York a month late. It now invoices each workspace once its own month has ended, and has to be scheduled hourly. |
 | UP-13 | fixed | The booking route had its own 8-hour maximum, ignoring a higher workspace setting; the workspace setting now decides. |
-| UP-14 | deferred | The documented `GET /api/bookings?resourceId=` filter is ignored. |
+| UP-14 | fixed | `GET /api/bookings` ignored its `resourceId` filter; the route now passes it on. |
 | UP-15 | fixed | The README listed routes and parameters that do not exist, and left out others that do; it now matches the registered routes. |
-| UP-16 | deferred | Several kinds of bad input return 500 instead of a 4xx error. |
+| UP-16 | fixed | Several kinds of bad input returned 500; they now get a 400. Calendar dates at the end of year 9999 still return 500. |
 | UP-17 | deferred | The calendar shows member names and booking titles to all members. |
 | UP-18 | deferred | Edit is offered on past bookings. |
 | UP-19 | deferred | The API uses two competing error formats. |
@@ -69,6 +69,7 @@ Found outside the backlog.
 | UP-29 | fixed | Member searches and refused emails put names and addresses in the server logs, where deleting a member (SW-116) cannot reach them; both are now redacted. |
 | UP-30 | fixed | Admins could still put text on a deleted member's past bookings, and an edit made during the deletion could bring erased text back. Both are now refused, as are edits to a booking that was just cancelled. |
 | UP-31 | fixed | Coding agents had no instructions in the repository, so easy mistakes had to be explained each time; added AGENTS.md, with a CLAUDE.md that points to it. |
+| UP-32 | deferred | If a member is deleted while a booking email is being sent, their address could be written to `email_log` after the deletion cleared it. Found by reading, not reproduced. |
 
 ## Product decisions
 

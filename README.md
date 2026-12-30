@@ -151,7 +151,7 @@ Lists of bookings, members and emails are paged with `?page=&pageSize=` and retu
 
 | Method | Path                             | Notes                                                                                                    |
 | ------ | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/bookings`                  | Own bookings. `?when=upcoming\|past\|all&status=confirmed\|cancelled`                                    |
+| GET    | `/api/bookings`                  | Own bookings. `?when=upcoming\|past\|all&status=confirmed\|cancelled&resourceId=`                        |
 | POST   | `/api/bookings`                  | `{ resourceId, startTime, endTime, attendeeCount, title?, notes?, memberId? }`, times as UTC ISO strings |
 | GET    | `/api/bookings/:id`              | Own bookings only; admins can read any in the workspace                                                  |
 | PATCH  | `/api/bookings/:id`              | Title, notes, attendee count                                                                             |
