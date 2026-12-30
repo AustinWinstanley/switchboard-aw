@@ -4,7 +4,6 @@ import {
   type CreateMemberInput,
   type MemberDetail,
   type MemberDto,
-  type MemberListItem,
   type UpdateMemberInput,
 } from '@switchboard/shared';
 import { prisma } from '../db';
@@ -28,37 +27,6 @@ async function findMember(
   const member = await db.member.findFirst({ where: { id: memberId, tenantId } });
   if (!member) throw httpErrors.notFound('Member not found');
   return member;
-}
-
-export async function listMembers(actor: AuthContext): Promise<MemberListItem[]> {
-  const members = await prisma.member.findMany({
-    where: { tenantId: actor.tenantId },
-    orderBy: { name: 'asc' },
-  });
-
-  const now = new Date();
-  const items: MemberListItem[] = [];
-  for (const member of members) {
-    const bookingCount = await prisma.booking.count({
-      where: { memberId: member.id, status: 'confirmed' },
-    });
-    const upcomingCount = await prisma.booking.count({
-      where: { memberId: member.id, status: 'confirmed', startTime: { gte: now } },
-    });
-    const last = await prisma.booking.findFirst({
-      where: { memberId: member.id, status: 'confirmed', startTime: { lt: now } },
-      orderBy: { startTime: 'desc' },
-      select: { startTime: true },
-    });
-
-    items.push({
-      ...toMemberDto(member),
-      bookingCount,
-      upcomingCount,
-      lastBookingAt: last ? last.startTime.toISOString() : null,
-    });
-  }
-  return items;
 }
 
 export async function getMemberDetail(actor: AuthContext, memberId: string): Promise<MemberDetail> {

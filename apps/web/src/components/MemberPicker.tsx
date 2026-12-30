@@ -3,6 +3,7 @@ import { useId, useState, type KeyboardEvent } from 'react';
 import type { MemberListItem } from '@switchboard/shared';
 import { errorMessage } from '../api/client';
 import { useMember, useMembers } from '../api/members';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 import { Field } from './FormField';
 
 const MAX_OPTIONS = 20;
@@ -19,17 +20,14 @@ interface MemberPickerProps {
 }
 
 function useMemberOptions(query: string, activeOnly: boolean, enabled: boolean) {
-  const members = useMembers(enabled);
-  const search = query.trim().toLowerCase();
-  const matches = (members.data ?? []).filter(
-    (member) =>
-      (member.isActive || !activeOnly) &&
-      (member.name.toLowerCase().includes(search) || member.email.toLowerCase().includes(search)),
-  );
+  const search = useDebouncedValue(query.trim());
+  const members = useMembers({ search, activeOnly, pageSize: MAX_OPTIONS }, enabled);
   return {
-    items: matches.slice(0, MAX_OPTIONS),
-    total: matches.length,
+    items: members.data?.items ?? [],
+    total: members.data?.total ?? 0,
     isPending: members.isPending,
+    // The options on screen are still those of an earlier search.
+    isSearching: members.isPlaceholderData || search !== query.trim(),
     error: members.error,
   };
 }
@@ -186,9 +184,11 @@ function OptionText({ member, emptyLabel }: { member?: MemberListItem; emptyLabe
   );
 }
 
-function statusText({ items, total, isPending, error }: ReturnType<typeof useMemberOptions>) {
-  if (error) return errorMessage(error);
-  if (isPending) return 'Loading members…';
+function statusText(options: ReturnType<typeof useMemberOptions>) {
+  const { items, total } = options;
+  if (options.error) return errorMessage(options.error);
+  if (options.isPending) return 'Loading members…';
+  if (options.isSearching) return 'Searching…';
   if (total === 0) return 'No members match';
   if (total > items.length) return `Showing ${items.length} of ${total}. Type to narrow the list.`;
   return total === 1 ? '1 member' : `${total} members`;

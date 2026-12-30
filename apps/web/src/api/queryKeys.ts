@@ -1,4 +1,4 @@
-import type { BookingStatus, ResourceType } from '@switchboard/shared';
+import type { BookingStatus, MemberSortField, ResourceType, SortOrder } from '@switchboard/shared';
 
 export interface ResourceListFilters {
   type?: ResourceType;
@@ -24,6 +24,15 @@ export interface AdminBookingsParams {
   pageSize: number;
 }
 
+export interface MemberListParams {
+  search?: string;
+  activeOnly?: boolean;
+  sort?: MemberSortField;
+  order?: SortOrder;
+  page?: number;
+  pageSize?: number;
+}
+
 export const queryKeys = {
   me: ['auth', 'me'] as const,
   dashboard: ['dashboard'] as const,
@@ -45,7 +54,7 @@ export const queryKeys = {
   },
   members: {
     all: ['members'] as const,
-    list: ['members', 'list'] as const,
+    list: (params: MemberListParams) => ['members', 'list', params] as const,
     detail: (id: string) => ['members', 'detail', id] as const,
   },
   invoices: {

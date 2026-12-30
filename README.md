@@ -152,7 +152,7 @@ workspace's timezone. Cancelled bookings are included.
 
 | Method | Path                       | Notes                                              |
 | ------ | -------------------------- | -------------------------------------------------- |
-| GET    | `/api/members`             | Admin                                              |
+| GET    | `/api/members`             | Admin. See [Member search](#member-search)         |
 | GET    | `/api/members/:id`         | Admin. Includes ledger and recent bookings         |
 | POST   | `/api/members`             | Admin                                              |
 | PATCH  | `/api/members/:id`         | Admin                                              |
@@ -168,6 +168,16 @@ workspace's timezone. Cancelled bookings are included.
 | GET    | `/api/tenant/api-keys`     | Admin                                              |
 | POST   | `/api/tenant/api-keys`     | Owner                                              |
 | DELETE | `/api/tenant/api-keys/:id` | Owner                                              |
+
+#### Member search
+
+`GET /api/members?search=&activeOnly=&sort=&order=&page=&pageSize=` returns `{ items, total, page, pageSize }`, where `total` counts every match.
+
+- `search` finds part of a name or email, in any case. Without it, everyone is listed.
+- `pageSize` is 20 by default and at most 100.
+- `activeOnly=true` leaves out inactive members.
+- `sort` is one of `name` (default), `email`, `role`, `company`, `creditBalance`, `bookingCount`,
+  `lastBookingAt` or `isActive`; `order` is `asc` (default) or `desc`. Empty values always come last.
 
 ### Errors
 

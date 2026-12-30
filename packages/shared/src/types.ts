@@ -158,6 +158,13 @@ export interface MemberListItem extends MemberDto {
   lastBookingAt: IsoDateTime | null;
 }
 
+export interface MemberListResponse {
+  items: MemberListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface LedgerEntryDto {
   id: string;
   amount: number;
