@@ -47,7 +47,7 @@ Found outside the backlog.
 | UP-7 | deferred | The JWT secret falls back to a public default in production. |
 | UP-8 | deferred | Login attempts are not throttled. |
 | UP-9 | deferred | The welcome email contains the plaintext password. |
-| UP-10 | planned | Regenerating an invoice deletes before creating, with no transaction; to be handled with SW-105. |
+| UP-10 | fixed | Regenerating an invoice deleted before creating, with no transaction. It is now atomic and can never replace a paid invoice. |
 | UP-11 | deferred | Regenerating an issued invoice applies current rates, not the rates at the time. |
 | UP-12 | deferred | The monthly invoice job runs at 00:00 UTC on the 1st, which bills New York a month late. |
 | UP-13 | planned | The booking route hard-codes an 8-hour maximum, ignoring a higher workspace setting; with SW-104. |
@@ -58,6 +58,9 @@ Found outside the backlog.
 | UP-18 | deferred | Edit is offered on past bookings. |
 | UP-19 | deferred | The API uses two competing error formats. |
 | UP-20 | deferred | Unused code remains, such as `lib/icsExport.ts`. |
+| UP-21 | deferred | When two requests generate a month's first invoice at the same time, the second gets a 500 instead of a 409. |
+| UP-22 | deferred | Invoice numbers are unique across workspaces, so two workspaces with the same prefix cannot both invoice a month. |
+| UP-23 | deferred | The invoice page rounds the tax rate to two decimals, so 8.875% is not shown exactly. |
 
 ## Product decisions
 
