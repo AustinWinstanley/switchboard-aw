@@ -95,6 +95,10 @@ Public API keys:
   subscription plus one line per resource for the hours booked that month, plus tax. Each line is
   rounded to a cent (half up), the subtotal is the sum of the rounded lines, tax is the subtotal times
   the tax rate rounded to a cent, and the total is subtotal plus tax.
+- **Invoice corrections.** A paid invoice never changes. If one was wrong, a row in
+  `invoice_corrections` beside it has its own reference, the original and corrected figures and the
+  differences. Draft and issued invoices are corrected directly, and the same table keeps their old
+  figures; `invoice_changed` says which of the two happened. Nothing is charged, refunded or emailed.
 - **Email.** Booking confirmations and other notices go to Mailpit in development.
 - **Times.** The database stores UTC. Each workspace has a timezone and the UI always shows
   workspace-local time.

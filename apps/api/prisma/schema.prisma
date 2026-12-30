@@ -55,13 +55,14 @@ model Tenant {
   createdAt               DateTime @default(now()) @map("created_at")
   updatedAt               DateTime @updatedAt @map("updated_at")
 
-  members       Member[]
-  resources     Resource[]
-  bookings      Booking[]
-  ledgerEntries CreditLedger[]
-  invoices      Invoice[]
-  apiKeys       ApiKey[]
-  emails        EmailLog[]
+  members            Member[]
+  resources          Resource[]
+  bookings           Booking[]
+  ledgerEntries      CreditLedger[]
+  invoices           Invoice[]
+  invoiceCorrections InvoiceCorrection[]
+  apiKeys            ApiKey[]
+  emails             EmailLog[]
 
   @@map("tenants")
 }
@@ -204,8 +205,9 @@ model Invoice {
   paidAt      DateTime?     @map("paid_at")
   createdAt   DateTime      @default(now()) @map("created_at")
 
-  tenant    Tenant            @relation(fields: [tenantId], references: [id])
-  lineItems InvoiceLineItem[]
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  lineItems  InvoiceLineItem[]
+  correction InvoiceCorrection?
 
   @@unique([tenantId, periodStart])
   @@map("invoices")
@@ -226,6 +228,36 @@ model InvoiceLineItem {
 
   @@index([invoiceId])
   @@map("invoice_line_items")
+}
+
+/// An invoice whose figures did not add up (SW-105): what it said, and what is right.
+model InvoiceCorrection {
+  id                 String   @id @default(cuid())
+  tenantId           String   @map("tenant_id")
+  /// Null once the invoice has been replaced by regenerating it.
+  invoiceId          String?  @unique @map("invoice_id")
+  invoiceNumber      String   @map("invoice_number")
+  number             String   @unique
+  /// True: the invoice now shows the corrected figures. False: it was already paid, so it was left as issued.
+  invoiceChanged     Boolean  @map("invoice_changed")
+  currency           String
+  originalSubtotal   Float    @map("original_subtotal")
+  originalTax        Float    @map("original_tax")
+  originalTotal      Float    @map("original_total")
+  correctedSubtotal  Float    @map("corrected_subtotal")
+  correctedTax       Float    @map("corrected_tax")
+  correctedTotal     Float    @map("corrected_total")
+  subtotalDifference Float    @map("subtotal_difference")
+  taxDifference      Float    @map("tax_difference")
+  totalDifference    Float    @map("total_difference")
+  reason             String
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id])
+  invoice Invoice? @relation(fields: [invoiceId], references: [id])
+
+  @@index([tenantId])
+  @@map("invoice_corrections")
 }
 
 model ApiKey {
