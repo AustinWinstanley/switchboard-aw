@@ -21,6 +21,7 @@ import { memberRoutes } from './routes/members';
 import { publicApiRoutes } from './routes/publicApi';
 import { resourceRoutes } from './routes/resources';
 import { tenantRoutes } from './routes/tenant';
+import { utilizationRoutes } from './routes/utilization';
 
 function defaultLogger(): FastifyServerOptions['logger'] {
   if (config.logLevel === 'silent') return false;
@@ -64,6 +65,7 @@ export async function buildApp({
       await api.register(creditRoutes);
       await api.register(dashboardRoutes);
       await api.register(invoiceRoutes);
+      await api.register(utilizationRoutes);
     },
     { prefix: '/api' },
   );

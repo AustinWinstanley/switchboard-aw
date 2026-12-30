@@ -11,6 +11,7 @@ import { NewBookingPage } from './pages/bookings/NewBookingPage';
 import { InvoiceDetailPage } from './pages/invoices/InvoiceDetailPage';
 import { InvoicesPage } from './pages/invoices/InvoicesPage';
 import { MembersPage } from './pages/members/MembersPage';
+import { UtilizationPage } from './pages/utilization/UtilizationPage';
 import { ResourceCalendarPage } from './pages/resources/ResourceCalendarPage';
 import { ResourcesPage } from './pages/resources/ResourcesPage';
 
@@ -31,6 +32,7 @@ export function App() {
             <Route path="admin/bookings" element={<AllBookingsPage />} />
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="invoices/:id" element={<InvoiceDetailPage />} />
+            <Route path="utilization" element={<UtilizationPage />} />
           </Route>
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />

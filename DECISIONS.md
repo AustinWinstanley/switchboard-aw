@@ -22,7 +22,7 @@ Each change updates its own row in the same commit as the work.
 | SW-107 | done | The Members page loaded everyone, which does not suit 2,000+ members; search, sorting and paging now happen on the server. |
 | SW-108 | deferred | Large, and relies on cancellation and safe concurrent booking being settled first. |
 | SW-109 | stretch | Valuable to owners, but touches every admin action. |
-| SW-110 | stretch | Reporting only; nothing is wrong or blocked without it. |
+| SW-110 | done | Managers could not see which rooms earn their keep; admins now have a weekly report of booked opening hours. Past weeks use today's opening hours, because earlier ones are not kept. |
 | SW-111 | deferred | Large schema and data migration that no other ticket depends on. |
 | SW-112 | deferred | Large; needs reliable background delivery and retries. |
 | SW-113 | done | The complaint was vague, so we measured and read it as the wait for free slots on New booking. The API no longer reads a resource's whole history, and the page asks for a week once instead of seven times without jumping as it loads. |

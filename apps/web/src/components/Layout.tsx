@@ -20,6 +20,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/members', label: 'Members', adminOnly: true },
   { to: '/admin/bookings', label: 'All bookings', adminOnly: true },
   { to: '/invoices', label: 'Invoices', adminOnly: true },
+  { to: '/utilization', label: 'Utilization', adminOnly: true },
   { to: '/settings', label: 'Settings' },
 ];
 
