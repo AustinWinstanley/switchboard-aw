@@ -63,6 +63,7 @@ Found outside the backlog.
 | UP-23 | deferred | The invoice page rounds the tax rate to two decimals, so 8.875% is not shown exactly. |
 | UP-24 | fixed | Creating a member saved the opening balance and its credit history separately, so a failure could leave them different; simultaneous duplicate emails also got a 500 instead of a 409. |
 | UP-26 | fixed | When the database was too busy to start a transaction, requests got a 500; they now wait longer and then get a 503 with `Retry-After`. |
+| UP-25 | fixed | A member deactivated, or a resource closed or repriced, while a booking was in progress was still booked at the old values; both are now locked and read again. |
 
 ## Product decisions
 

@@ -1,6 +1,6 @@
 import { Prisma, type Booking, type Member, type Resource, type Tenant } from '@prisma/client';
 import { creditsForBooking, formatCredits, type BookingSource } from '@switchboard/shared';
-import { AppError, conflict } from '../errors';
+import { AppError, conflict, notFound, validationError } from '../errors';
 import { MINUTE_MS, formatLocal } from '../lib/time';
 import { InsufficientCreditsError, applyCredits } from './creditLedger';
 
@@ -18,9 +18,12 @@ import { InsufficientCreditsError, applyCredits } from './creditLedger';
  *   3. bookings
  *   4. members, in ascending id order
  *
- * A transaction that touches several resources locks them all first with
- * lockResources. One that changes several members' credits, such as a transfer,
- * does so in ascending member id order.
+ * A transaction that touches several resources or members locks them all first,
+ * with one call to lockResources and then one to lockMembers.
+ *
+ * Creating a booking locks the member before it inserts the booking. That is safe:
+ * the new row is nobody else's to wait for, and the resource lock keeps out
+ * everyone who works on the resource's other bookings.
  */
 
 type Tx = Prisma.TransactionClient;
@@ -32,6 +35,12 @@ type Tx = Prisma.TransactionClient;
 export async function lockResources(tx: Tx, resourceIds: string[]): Promise<void> {
   await tx.$queryRaw`
     SELECT id FROM resources WHERE id = ANY(${resourceIds}) ORDER BY id FOR NO KEY UPDATE`;
+}
+
+/** Makes other changes to these members, such as deactivating them, wait in the same way. */
+export async function lockMembers(tx: Tx, memberIds: string[]): Promise<void> {
+  await tx.$queryRaw`
+    SELECT id FROM members WHERE id = ANY(${memberIds}) ORDER BY id FOR NO KEY UPDATE`;
 }
 
 export interface NewBooking {
@@ -47,6 +56,8 @@ export interface NewBooking {
   createdById: string | null;
 }
 
+export type BookingWithRelations = Booking & { resource: Resource; member: Member };
+
 /**
  * Creates a confirmed booking and charges the member for it. Returns the
  * member's balance after the charge.
@@ -54,11 +65,18 @@ export interface NewBooking {
 export async function insertBooking(
   tx: Tx,
   input: NewBooking,
-): Promise<{ booking: Booking; balance: number }> {
-  const { tenant, resource, member, start, end } = input;
+): Promise<{ booking: BookingWithRelations; balance: number }> {
+  const { tenant, start, end, source } = input;
 
-  // With the resource locked, nobody else can take the slot between the check and the insert.
-  await lockResources(tx, [resource.id]);
+  // With both locked, neither can change and nobody else can take the slot until this commits.
+  // The caller read them before the locks, so read them again.
+  await lockResources(tx, [input.resource.id]);
+  await lockMembers(tx, [input.member.id]);
+  const resource = await tx.resource.findUniqueOrThrow({ where: { id: input.resource.id } });
+  const member = await tx.member.findUniqueOrThrow({ where: { id: input.member.id } });
+  if (!resource.isActive) throw inactiveResourceError(resource, source);
+  if (!member.isActive) throw inactiveMemberError(input.member, source);
+
   const existing = await findConflictingBooking(tx, resource.id, start, end);
   if (existing) {
     throw conflictError(resource, tenant, existing);
@@ -66,7 +84,7 @@ export async function insertBooking(
 
   const minutes = (end.getTime() - start.getTime()) / MINUTE_MS;
   const creditCost = creditsForBooking(resource.hourlyCreditCost, minutes);
-  const booking = await tx.booking
+  const created = await tx.booking
     .create({
       data: {
         tenantId: tenant.id,
@@ -79,8 +97,8 @@ export async function insertBooking(
         notes: input.notes?.trim() || null,
         creditCost,
         status: 'confirmed',
-        source: input.source,
-        apiTimesUtc: input.source === 'api',
+        source,
+        apiTimesUtc: source === 'api',
         createdById: input.createdById,
       },
     })
@@ -92,6 +110,8 @@ export async function insertBooking(
           )
         : err;
     });
+
+  const booking = { ...created, resource, member };
 
   if (creditCost === 0) {
     return { booking, balance: member.creditBalance };
@@ -200,6 +220,19 @@ function conflictError(resource: Resource, tenant: Tenant, existing: Booking): A
       conflictEnd: existing.endTime.toISOString(),
     },
   );
+}
+
+/** The public API treats inactive resources and members as if they did not exist. */
+export function inactiveResourceError(resource: Resource, source: BookingSource): AppError {
+  return source === 'api'
+    ? notFound('RESOURCE_NOT_FOUND', 'Resource not found')
+    : validationError(`${resource.name} is not available for booking`);
+}
+
+export function inactiveMemberError(member: Member, source: BookingSource): AppError {
+  return source === 'api'
+    ? notFound('MEMBER_NOT_FOUND', `No active member with email ${member.email}`)
+    : validationError(`${member.name} is no longer an active member`);
 }
 
 function insufficientCreditsError(cost: number, balance: number): AppError {

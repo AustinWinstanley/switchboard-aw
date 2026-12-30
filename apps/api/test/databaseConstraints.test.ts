@@ -13,6 +13,7 @@ import {
   creditTotals,
   nyTime,
   resetDatabase,
+  waitForBlockedQuery,
 } from './helpers';
 
 describe('database constraints', () => {
@@ -118,7 +119,7 @@ describe('database constraints', () => {
       .set(authHeader(member))
       .send({ resourceId: room.id, startTime: nyTime(3, 10), endTime: nyTime(3, 11) })
       .then((response) => response);
-    await expect.poll(blockedInserts, { timeout: 5000 }).toBe(1);
+    await waitForBlockedQuery();
     release();
     await rogue;
     const response = await pending;
@@ -130,13 +131,6 @@ describe('database constraints', () => {
     });
     expect(await creditTotals(member.id)).toEqual({ balance: 10, ledger: 10 });
   });
-
-  async function blockedInserts(): Promise<number> {
-    const [row] = await prisma.$queryRaw<Array<{ count: number }>>`
-      SELECT count(*)::int AS count FROM pg_stat_activity
-      WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'INSERT%bookings%'`;
-    return row?.count ?? 0;
-  }
 
   describe('the migration', () => {
     const sql = readFileSync(
