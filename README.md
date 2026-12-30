@@ -130,7 +130,23 @@ All `/api` routes except login take `Authorization: Bearer <token>`.
 | GET    | `/api/bookings/:id`              | Own bookings only; admins can read any in the workspace                                                  |
 | PATCH  | `/api/bookings/:id`              | Title, notes, attendee count                                                                             |
 | GET    | `/api/admin/bookings`            | Admin. `?from=&to=&resourceId=&memberId=&status=`                                                        |
+| GET    | `/api/admin/bookings/export`     | Admin. `?from=YYYY-MM-DD&to=YYYY-MM-DD`, both required. See [Bookings export](#bookings-export)          |
 | POST   | `/api/admin/bookings/:id/cancel` | Admin. Refunds the booking in full                                                                       |
+
+#### Bookings export
+
+`GET /api/admin/bookings/export` (or **All bookings → Export CSV** in the web app) downloads every
+booking in the workspace that starts from `from` to `to`. Both dates are included and are read in the
+workspace's timezone. Cancelled bookings are included.
+
+- **Columns:** Booking ID, Resource, Member name, Member email, Start, End, Attendees, Status, Credits.
+- **Start and End** are workspace-local, as `YYYY-MM-DD HH:MM`. They carry no UTC offset, so the hour
+  that repeats when clocks go back looks the same both times.
+- **Credits** is what the booking cost. Refunds are not taken off for cancelled bookings.
+- **Encoding:** UTF-8 with a byte order mark, which Excel needs to show names correctly. A script
+  should skip the mark (in Python, `encoding='utf-8-sig'`) or it becomes part of the first header.
+- Text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a
+  spreadsheet cannot run it as a formula.
 
 ### Members, credits, invoices, workspace
 

@@ -87,3 +87,11 @@ export function useAdminCancelBooking() {
     },
   });
 }
+
+// `from` and `to` are workspace-local dates, both inclusive.
+export function useExportBookings() {
+  return useMutation({
+    mutationFn: (range: { from: string; to: string }) =>
+      api.download('/admin/bookings/export', range),
+  });
+}

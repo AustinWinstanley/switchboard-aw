@@ -6,6 +6,7 @@ import { HttpError } from './lib/httpErrors';
 import { registerApiKeyAuth } from './plugins/apiKey';
 import { registerAuth } from './plugins/auth';
 import { authRoutes } from './routes/auth';
+import { bookingExportRoutes } from './routes/bookingExport';
 import { bookingRoutes } from './routes/bookings';
 import { creditRoutes } from './routes/credits';
 import { dashboardRoutes } from './routes/dashboard';
@@ -58,6 +59,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       await api.register(tenantRoutes);
       await api.register(resourceRoutes);
       await api.register(bookingRoutes);
+      await api.register(bookingExportRoutes);
       await api.register(memberRoutes);
       await api.register(creditRoutes);
       await api.register(dashboardRoutes);
