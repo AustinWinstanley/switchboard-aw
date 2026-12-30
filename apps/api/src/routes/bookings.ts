@@ -10,10 +10,12 @@ import { parsePagination } from '../lib/pagination';
 import { authenticate, requireRole } from '../plugins/auth';
 import {
   cancelBookingAsAdmin,
+  cancelOwnBooking,
   createBooking,
   getBooking,
   listBookingsForMember,
   listBookingsForTenant,
+  quoteCancellation,
   updateBooking,
   type BookingListFilters,
 } from '../services/bookingService';
@@ -85,6 +87,14 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
   app.patch<{ Params: IdParams }>('/bookings/:id', async (request) => {
     const input = updateBookingSchema.parse(request.body);
     return updateBooking(request.user, request.params.id, input);
+  });
+
+  app.get<{ Params: IdParams }>('/bookings/:id/cancellation', async (request) => {
+    return quoteCancellation(request.user, request.params.id);
+  });
+
+  app.post<{ Params: IdParams }>('/bookings/:id/cancel', async (request) => {
+    return cancelOwnBooking(request.user, request.params.id);
   });
 
   app.get<{ Querystring: ListQuery }>(

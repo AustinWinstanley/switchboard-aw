@@ -1,8 +1,8 @@
-import type { Resource, Tenant } from '@prisma/client';
+import type { Booking, Resource, Tenant } from '@prisma/client';
 import { MIN_BOOKING_MINUTES, SLOT_MINUTES } from '@switchboard/shared';
 import { differenceInMinutes, isBefore } from 'date-fns';
 import { validationError } from '../errors';
-import { MINUTE_MS, localHourOfDay, toLocalDate } from '../lib/time';
+import { HOUR_MS, MINUTE_MS, localHourOfDay, toLocalDate } from '../lib/time';
 
 function isOnSlotBoundary(instant: Date): boolean {
   return instant.getTime() % (SLOT_MINUTES * MINUTE_MS) === 0;
@@ -79,4 +79,14 @@ export function assertFitsCapacity(resource: Resource, attendeeCount: number): v
       `${resource.name} is too small for ${attendeeCount} attendees. Its capacity is ${resource.capacity}.`,
     );
   }
+}
+
+/**
+ * Credits returned when a member cancels their own booking: everything up to the workspace's
+ * cancellation window, then only a percentage, rounded down to a whole credit.
+ */
+export function cancellationRefund(booking: Booking, tenant: Tenant, now: Date): number {
+  const notice = booking.startTime.getTime() - now.getTime();
+  if (notice >= tenant.cancellationWindowHours * HOUR_MS) return booking.creditCost;
+  return Math.floor((booking.creditCost * tenant.lateCancelRefundPercent) / 100);
 }

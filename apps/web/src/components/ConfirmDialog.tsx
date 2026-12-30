@@ -7,6 +7,8 @@ interface ConfirmDialogProps {
   title: string;
   children: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
+  confirmDisabled?: boolean;
   loading?: boolean;
   error?: string | null;
   onConfirm: () => void;
@@ -18,6 +20,8 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  cancelLabel = 'Cancel',
+  confirmDisabled = false,
   loading = false,
   error,
   onConfirm,
@@ -29,9 +33,9 @@ export function ConfirmDialog({
       {error && <Alert className="mt-3">{error}</Alert>}
       <ModalActions>
         <Button variant="secondary" onClick={onCancel} disabled={loading}>
-          Cancel
+          {cancelLabel}
         </Button>
-        <Button variant="danger" onClick={onConfirm} loading={loading}>
+        <Button variant="danger" onClick={onConfirm} disabled={confirmDisabled} loading={loading}>
           {confirmLabel}
         </Button>
       </ModalActions>
