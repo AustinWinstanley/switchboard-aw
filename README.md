@@ -24,6 +24,8 @@ make reset   # drop the database, run migrations, load seed data
 
 To run Prisma commands or the API outside Docker, copy `apps/api/.env.example` to `apps/api/.env`.
 
+With `NODE_ENV=production` the API refuses to start unless `JWT_SECRET` is set to a private value.
+
 Then open:
 
 | What     | URL                                                               |

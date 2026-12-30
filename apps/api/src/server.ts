@@ -1,8 +1,9 @@
 import { buildApp } from './app';
-import { config } from './config';
+import { assertPrivateJwtSecret, config } from './config';
 import { disconnect } from './db';
 
 async function main(): Promise<void> {
+  assertPrivateJwtSecret();
   const app = await buildApp();
 
   const shutdown = async (signal: string) => {
