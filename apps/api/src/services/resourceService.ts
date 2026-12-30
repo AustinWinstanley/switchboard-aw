@@ -10,7 +10,7 @@ import { prisma } from '../db';
 import { conflict, notFound, validationError } from '../errors';
 import type { AuthContext } from '../plugins/auth';
 import { toResourceDto } from '../serializers';
-import { getResourceUsage } from './bookingService';
+import { getResourceUsage } from './resourceSchedule';
 
 export interface ResourceListOptions {
   type?: ResourceType;
