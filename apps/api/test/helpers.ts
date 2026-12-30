@@ -2,6 +2,7 @@ import type { Member, Resource, Tenant } from '@prisma/client';
 import type { Role } from '@switchboard/shared';
 import bcrypt from 'bcryptjs';
 import type { FastifyInstance } from 'fastify';
+import { expect } from 'vitest';
 import { buildApp } from '../src/app';
 import { prisma } from '../src/db';
 import { signToken } from '../src/lib/tokens';
@@ -122,4 +123,15 @@ export async function creditTotals(memberId: string): Promise<{ balance: number;
     prisma.creditLedger.aggregate({ where: { memberId }, _sum: { amount: true } }),
   ]);
   return { balance: member.creditBalance, ledger: ledger._sum.amount ?? 0 };
+}
+
+/** Waits until a query in this database is stuck behind another transaction's lock. */
+export async function waitForBlockedQuery(): Promise<void> {
+  const blocked = async () => {
+    const [row] = await prisma.$queryRaw<Array<{ count: number }>>`
+      SELECT count(*)::int AS count FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    return row?.count ?? 0;
+  };
+  await expect.poll(blocked, { timeout: 5000 }).toBeGreaterThan(0);
 }

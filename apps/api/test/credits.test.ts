@@ -69,9 +69,9 @@ describe('adjusting credits', () => {
   it('never goes below zero when deductions arrive together', async () => {
     const responses = await Promise.all(Array.from({ length: 8 }, () => adjust(-4)));
 
-    const statuses = responses.map((response) => response.status);
-    expect(statuses.filter((status) => status < 300)).toHaveLength(2);
-    expect(statuses.filter((status) => status === 400)).toHaveLength(6);
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200, 200, 400, 400, 400, 400, 400, 400,
+    ]);
     expect(await creditTotals(member.id)).toEqual({ balance: 2, ledger: 2 });
   });
 });

@@ -1,4 +1,4 @@
-import type { Booking, Member, Prisma, Resource } from '@prisma/client';
+import type { Booking, Prisma } from '@prisma/client';
 import {
   MIN_BOOKING_MINUTES,
   hasRole,
@@ -18,12 +18,18 @@ import type { AuthContext } from '../plugins/auth';
 import { toBookingDto } from '../serializers';
 import { notifyBookingCreated, sendCancellationNotice } from './bookingNotifications';
 import { isOnSlotBoundary, validateAttendeeCount, validateBookingWindow } from './bookingRules';
-import { cancelBooking, fullRefund, insertBooking, type NewBooking } from './bookingWrites';
+import {
+  cancelBooking,
+  fullRefund,
+  inactiveMemberError,
+  inactiveResourceError,
+  insertBooking,
+  type BookingWithRelations,
+  type NewBooking,
+} from './bookingWrites';
 import { loadResource, loadTenant } from './lookups';
 
 const API_MAX_BOOKING_HOURS = 12;
-
-type BookingWithRelations = Booking & { resource: Resource; member: Member };
 
 export interface PublicBookingInput {
   resourceId: string;
@@ -70,8 +76,8 @@ async function loadBookingForTenant(
 /** The part every way of booking shares, once its own checks have passed. */
 async function bookAndNotify(input: NewBooking): Promise<BookingDto> {
   const { booking, balance } = await prisma.$transaction((tx) => insertBooking(tx, input));
-  await notifyBookingCreated(booking, input.member, input.resource, input.tenant, balance);
-  return toBookingDto({ ...booking, resource: input.resource, member: input.member });
+  await notifyBookingCreated(booking, booking.member, booking.resource, input.tenant, balance);
+  return toBookingDto(booking);
 }
 
 export async function createBooking(
@@ -80,7 +86,7 @@ export async function createBooking(
 ): Promise<BookingDto> {
   const resource = await loadResource(actor.tenantId, input.resourceId);
   if (!resource.isActive) {
-    throw validationError(`${resource.name} is not available for booking`);
+    throw inactiveResourceError(resource, 'web');
   }
   const tenant = await loadTenant(actor.tenantId);
 
@@ -97,7 +103,7 @@ export async function createBooking(
     throw notFound('MEMBER_NOT_FOUND', 'Member not found');
   }
   if (!member.isActive) {
-    throw validationError(`${member.name} is no longer an active member`);
+    throw inactiveMemberError(member, 'web');
   }
 
   const start = new Date(input.startTime);
