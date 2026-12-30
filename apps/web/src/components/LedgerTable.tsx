@@ -30,9 +30,7 @@ export function LedgerTable({ entries, timezone }: LedgerTableProps) {
             <Td>{LEDGER_TYPE_LABELS[entry.type]}</Td>
             <Td>
               {entry.note ?? <span className="text-slate-400">—</span>}
-              {entry.createdByName && (
-                <span className="block text-xs text-slate-400">by {entry.createdByName}</span>
-              )}
+              <EntryPerson entry={entry} />
             </Td>
             <Td
               align="right"
@@ -48,4 +46,14 @@ export function LedgerTable({ entries, timezone }: LedgerTableProps) {
       </tbody>
     </Table>
   );
+}
+
+function EntryPerson({ entry }: { entry: LedgerEntryDto }) {
+  let text: string | null = null;
+  if (entry.type === 'transfer') {
+    text = `${entry.amount < 0 ? 'To' : 'From'} ${entry.counterpartyName ?? 'another member'}`;
+  } else if (entry.createdByName) {
+    text = `by ${entry.createdByName}`;
+  }
+  return text && <span className="block text-xs text-slate-400">{text}</span>;
 }
