@@ -42,7 +42,7 @@ Found outside the backlog.
 | UP-2 | planned | Parallel requests can double-book a resource, overspend credits and refund twice. |
 | UP-3 | planned | An admin can deactivate the last owner, and two owners can demote each other at the same time. |
 | UP-4 | done | There was no plan or decision log; added PLAN.md and this file. |
-| UP-5 | planned | There is no CI, so nothing checks a pull request before it merges. |
+| UP-5 | fixed | There was no CI; GitHub Actions now runs lint, formatting, type checks, API tests and e2e on every pull request. |
 | UP-6 | deferred | Tokens stay valid after a password change. |
 | UP-7 | deferred | The JWT secret falls back to a public default in production. |
 | UP-8 | deferred | Login attempts are not throttled. |
