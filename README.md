@@ -124,7 +124,7 @@ All `/api` routes except login take `Authorization: Bearer <token>`.
 | ------ | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | GET    | `/api/bookings`                  | Own bookings. `?when=upcoming\|past\|all&resourceId=`                                                    |
 | POST   | `/api/bookings`                  | `{ resourceId, startTime, endTime, attendeeCount, title?, notes?, memberId? }`, times as UTC ISO strings |
-| GET    | `/api/bookings/:id`              |                                                                                                          |
+| GET    | `/api/bookings/:id`              | Own bookings only; admins can read any in the workspace                                                  |
 | PATCH  | `/api/bookings/:id`              | Title, notes, attendee count                                                                             |
 | GET    | `/api/admin/bookings`            | Admin. `?from=&to=&resourceId=&memberId=&status=`                                                        |
 | POST   | `/api/admin/bookings/:id/cancel` | Admin. Refunds the booking in full                                                                       |

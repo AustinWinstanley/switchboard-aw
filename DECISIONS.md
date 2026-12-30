@@ -38,7 +38,7 @@ Found outside the backlog.
 
 | ID | Status | Finding |
 | --- | --- | --- |
-| UP-1 | planned | `GET /api/bookings/:id` has no workspace or ownership check, so it leaks other people's bookings. |
+| UP-1 | fixed | `GET /api/bookings/:id` leaked bookings to other members and workspaces; it now checks both. |
 | UP-2 | planned | Parallel requests can double-book a resource, overspend credits and refund twice. |
 | UP-3 | planned | An admin can deactivate the last owner, and two owners can demote each other at the same time. |
 | UP-4 | done | There was no plan or decision log; added PLAN.md and this file. |

@@ -100,7 +100,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get<{ Params: IdParams }>('/bookings/:id', async (request) => {
-    return getBooking(request.params.id);
+    return getBooking(request.user, request.params.id);
   });
 
   app.patch<{ Params: IdParams }>('/bookings/:id', async (request) => {
