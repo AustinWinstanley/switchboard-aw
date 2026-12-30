@@ -190,6 +190,23 @@ curl -X POST http://localhost:3000/public/v1/bookings \
 `startTime` and `endTime` are local times in the workspace's timezone, without an offset. The member is
 charged credits and emailed a confirmation exactly as if they had booked in the web app.
 
+#### Rate limit
+
+Each API key can make 60 requests in any 60-second period, counted across all public API routes and all
+API instances. Requests that fail validation count; requests rejected by the limit do not. Over the
+limit, the response is a `429` with a `Retry-After` header giving the whole number of seconds to wait
+until the next request will be accepted:
+
+```json
+{
+  "statusCode": 429,
+  "error": "Too Many Requests",
+  "message": "Rate limit of 60 requests per minute exceeded"
+}
+```
+
+Keys never share an allowance, even within a workspace, and the web app's `/api` routes are not limited.
+
 ## Tests
 
 ```sh
