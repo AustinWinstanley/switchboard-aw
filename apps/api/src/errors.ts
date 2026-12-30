@@ -41,12 +41,23 @@ function formatZodIssues(error: ZodError) {
 }
 
 /**
- * Prisma could not get a connection in time (P2024), or a transaction could not
- * start or finish in time and was rolled back (P2028). Trying again is safe.
+ * The database had no room for the request, and trying again is safe:
+ *
+ * - P2024: no connection became free in time.
+ * - P2028: a transaction could not start or finish in time, and was rolled back.
+ * - P2037: Postgres refused another connection, so the statement never ran. If this
+ *   happens on a client's first connection, Prisma raises an initialization error
+ *   instead, usually without the code.
  */
 function isDatabaseBusy(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientInitializationError) {
+    return (
+      error.errorCode === 'P2037' || error.message.includes('Too many database connections opened')
+    );
+  }
   return (
-    error instanceof Prisma.PrismaClientKnownRequestError && ['P2024', 'P2028'].includes(error.code)
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    ['P2024', 'P2028', 'P2037'].includes(error.code)
   );
 }
 

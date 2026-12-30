@@ -65,6 +65,7 @@ Found outside the backlog.
 | UP-26 | fixed | When the database was too busy to start a transaction, requests got a 500; they now wait longer and then get a 503 with `Retry-After`. |
 | UP-25 | fixed | A member deactivated, or a resource closed or repriced, while a booking was in progress was still booked at the old values; both are now locked and read again. |
 | UP-27 | deferred | Drop `bookings.api_times_utc` once the SW-104 correction has been deployed everywhere and no server from before the fix is running. |
+| UP-28 | fixed | When Postgres itself had no connections left, requests still got a 500; they now get the same 503 as UP-26. |
 
 ## Product decisions
 
