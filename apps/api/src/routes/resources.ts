@@ -7,7 +7,7 @@ import {
 } from '@switchboard/shared';
 import { validationError } from '../errors';
 import { authenticate, requireRole } from '../plugins/auth';
-import { getResourceAvailability, getResourceCalendar } from '../services/bookingService';
+import { getResourceAvailability, getResourceCalendar } from '../services/resourceSchedule';
 import {
   createResource,
   getResource,
