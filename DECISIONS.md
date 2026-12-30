@@ -25,7 +25,7 @@ Each change updates its own row in the same commit as the work.
 | SW-110 | stretch | Reporting only; nothing is wrong or blocked without it. |
 | SW-111 | deferred | Large schema and data migration that no other ticket depends on. |
 | SW-112 | deferred | Large; needs reliable background delivery and retries. |
-| SW-113 | planned | The complaint was vague, so we measured and read it as the wait for free slots on New booking. The API no longer reads a resource's whole history; one request per week instead of seven is next. |
+| SW-113 | done | The complaint was vague, so we measured and read it as the wait for free slots on New booking. The API no longer reads a resource's whole history, and the page asks for a week once instead of seven times without jumping as it loads. |
 | SW-114 | done | Pooling credits took an admin two manual adjustments; members can now send credits to each other. |
 | SW-115 | deferred | Breaks the rule that confirmed bookings never overlap; see [Pushback](#pushback). |
 | SW-116 | done | A legal privacy request that must leave financial history unchanged. Personal data is erased in place, from the member drawer or the API. |

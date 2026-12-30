@@ -205,6 +205,7 @@ export function NewBookingPage() {
 
             <WeekStrip
               resourceId={resource ? resourceId : ''}
+              slotCount={startOptions.length}
               date={date}
               today={today}
               timezone={timezone}

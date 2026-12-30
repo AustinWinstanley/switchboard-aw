@@ -80,6 +80,7 @@ describe('queries needed to show a schedule', () => {
       '/api/resources',
       `/api/resources/${desk.id}/calendar?weekStart=${WEEK_START}`,
       `/api/resources/${desk.id}/availability?date=${WEEK_START}`,
+      `/api/resources/${desk.id}/availability/week?weekStart=${WEEK_START}`,
     ];
     await addBookings([desk], 1);
     const before = [];

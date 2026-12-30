@@ -1,11 +1,13 @@
-import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { formatHours, type AvailabilityResponse } from '@switchboard/shared';
-import { availabilityQuery } from '../../api/resources';
+import { useWeekAvailability } from '../../api/resources';
+import { QueryError } from '../../components/Alert';
 import { clockTime, formatLocalDate, formatTime, mondayOf, weekDates } from '../../lib/dates';
 
 interface WeekStripProps {
   resourceId: string;
+  // Half-hour slots in the resource's day, so that loading takes up the same space as the result.
+  slotCount: number;
   date: string;
   today: string;
   timezone: string;
@@ -15,8 +17,11 @@ interface WeekStripProps {
   onPickSlot: (time: string) => void;
 }
 
+const SLOT_GRID = 'mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-6 xl:grid-cols-8';
+
 export function WeekStrip({
   resourceId,
+  slotCount,
   date,
   today,
   timezone,
@@ -24,11 +29,10 @@ export function WeekStrip({
   onDateChange,
   onPickSlot,
 }: WeekStripProps) {
-  const days = weekDates(mondayOf(date));
-  const results = useQueries({
-    queries: days.map((day) => availabilityQuery(resourceId, day)),
-  });
-  const selectedDay = results[days.indexOf(date)];
+  const weekStart = mondayOf(date);
+  const days = weekDates(weekStart);
+  const week = useWeekAvailability(resourceId, weekStart);
+  const selectedDay = week.data?.days.find((day) => day.date === date);
   const now = Date.now();
 
   return (
@@ -54,7 +58,7 @@ export function WeekStrip({
             <span className="text-base font-semibold text-slate-900">
               {formatLocalDate(day, 'd')}
             </span>
-            {resourceId !== '' && <DayLoad result={results[index]} />}
+            {resourceId !== '' && !week.isError && <DayLoad day={week.data?.days[index]} />}
           </button>
         ))}
       </div>
@@ -65,19 +69,17 @@ export function WeekStrip({
         </h3>
         {resourceId === '' ? (
           <p className="mt-2 text-sm text-slate-500">Choose a resource to see its free slots.</p>
-        ) : selectedDay.isPending ? (
-          <p role="status" className="mt-2 text-sm text-slate-500">
-            Loading slots…
-          </p>
-        ) : selectedDay.isError ? (
-          <p className="mt-2 text-sm text-red-600">
-            Availability could not be loaded for this day.
-          </p>
-        ) : selectedDay.data.slots.length === 0 ? (
+        ) : week.isError ? (
+          <div className="mt-2">
+            <QueryError error={week.error} onRetry={() => void week.refetch()} />
+          </div>
+        ) : !selectedDay ? (
+          <LoadingSlots count={slotCount} />
+        ) : selectedDay.slots.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">This resource is closed on this day.</p>
         ) : (
-          <ul className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-6 xl:grid-cols-8">
-            {selectedDay.data.slots.map((slot) => {
+          <ul className={SLOT_GRID}>
+            {selectedDay.slots.map((slot) => {
               const startsAt = Date.parse(slot.start);
               const selected =
                 selection !== null && startsAt >= selection.start && startsAt < selection.end;
@@ -90,7 +92,7 @@ export function WeekStrip({
                     title={slot.bookedBy ? `Booked by ${slot.bookedBy}` : undefined}
                     onClick={() => onPickSlot(clockTime(slot.start, timezone))}
                     className={clsx(
-                      'w-full rounded border px-1 py-1 text-xs tabular-nums disabled:cursor-not-allowed',
+                      'block w-full rounded border px-1 py-1 text-xs tabular-nums disabled:cursor-not-allowed',
                       !slot.available
                         ? 'border-transparent bg-slate-200 text-slate-400 line-through'
                         : selected
@@ -111,15 +113,38 @@ export function WeekStrip({
   );
 }
 
-function DayLoad({ result }: { result: UseQueryResult<AvailabilityResponse> }) {
-  if (result.isPending) {
-    return <span className="h-1.5 w-10 animate-pulse rounded-full bg-slate-200" />;
-  }
-  if (result.isError) {
-    return <span className="text-[11px] text-red-600">Unavailable</span>;
+function LoadingSlots({ count }: { count: number }) {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading slots…</span>
+      <div aria-hidden="true" className={SLOT_GRID}>
+        {Array.from({ length: count }, (_, index) => (
+          <div
+            key={index}
+            className="animate-pulse rounded border border-transparent bg-slate-100 py-1 text-xs"
+          >
+            &nbsp;
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Without a day it is still loading, and takes up the same space as it will afterwards.
+function DayLoad({ day }: { day?: AvailabilityResponse }) {
+  if (!day) {
+    return (
+      <>
+        <span className="h-1.5 w-full max-w-[3.5rem] animate-pulse rounded-full bg-slate-200" />
+        <span aria-hidden="true" className="invisible text-[11px] leading-tight">
+          0 of 00 h booked
+        </span>
+      </>
+    );
   }
 
-  const { bookedMinutes, openMinutes } = result.data;
+  const { bookedMinutes, openMinutes } = day;
   if (openMinutes === 0) {
     return <span className="text-[11px] text-slate-400">Closed</span>;
   }

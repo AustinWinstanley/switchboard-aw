@@ -122,14 +122,15 @@ All `/api` routes except login take `Authorization: Bearer <token>`.
 
 ### Resources
 
-| Method | Path                              | Notes                                         |
-| ------ | --------------------------------- | --------------------------------------------- |
-| GET    | `/api/resources`                  | `?type=room\|desk\|equipment`                 |
-| GET    | `/api/resources/:id`              |                                               |
-| POST   | `/api/resources`                  | Admin                                         |
-| PATCH  | `/api/resources/:id`              | Admin                                         |
-| GET    | `/api/resources/:id/calendar`     | `?from=YYYY-MM-DD&to=YYYY-MM-DD`              |
-| GET    | `/api/resources/:id/availability` | `?date=YYYY-MM-DD`, half-hour slots for a day |
+| Method | Path                                   | Notes                                                  |
+| ------ | -------------------------------------- | ------------------------------------------------------ |
+| GET    | `/api/resources`                       | `?type=room\|desk\|equipment`                          |
+| GET    | `/api/resources/:id`                   |                                                        |
+| POST   | `/api/resources`                       | Admin                                                  |
+| PATCH  | `/api/resources/:id`                   | Admin                                                  |
+| GET    | `/api/resources/:id/calendar`          | `?from=YYYY-MM-DD&to=YYYY-MM-DD`                       |
+| GET    | `/api/resources/:id/availability`      | `?date=YYYY-MM-DD`, half-hour slots for a day          |
+| GET    | `/api/resources/:id/availability/week` | `?weekStart=YYYY-MM-DD`, the same for Monday to Sunday |
 
 ### Bookings
 

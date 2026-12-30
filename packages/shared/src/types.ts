@@ -140,6 +140,13 @@ export interface AvailabilityResponse {
   openMinutes: number;
 }
 
+export interface WeekAvailabilityResponse {
+  /** A Monday. */
+  weekStart: LocalDate;
+  /** Monday to Sunday. */
+  days: AvailabilityResponse[];
+}
+
 export interface MemberDto {
   id: string;
   email: string;
