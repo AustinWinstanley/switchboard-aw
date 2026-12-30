@@ -212,6 +212,15 @@ describe('invoices', () => {
       expect(invoices[0].lineItems).toHaveLength(1);
     });
 
+    it('leaves one invoice, and no server errors, after simultaneous first generations', async () => {
+      const responses = await Promise.all(Array.from({ length: 5 }, requestGenerate));
+
+      const statuses = responses.map((response) => response.status);
+      expect(statuses).toContain(201);
+      expect(statuses.filter((status) => status !== 201 && status !== 409)).toEqual([]);
+      expect(await storedInvoices()).toHaveLength(1);
+    });
+
     it('records only one of several simultaneous payments', async () => {
       const { id } = await generate();
 

@@ -1,49 +1,75 @@
+import type { Tenant } from '@prisma/client';
 import { prisma, disconnect } from '../db';
-import { monthRange, previousMonth } from '../lib/time';
+import { HttpError } from '../lib/httpErrors';
+import { DAY_MS, monthRange, previousMonth } from '../lib/time';
 import { generateInvoiceForMonth } from '../services/invoiceService';
+
+/**
+ * How long after a month ends the job still invoices it, to make up for runs that failed. Older
+ * months are only reported, so that nobody is sent an unexpected invoice for one.
+ */
+const CATCH_UP_MS = 3 * DAY_MS;
 
 interface JobResult {
   tenant: string;
   month: string;
-  outcome: 'generated' | 'exists' | 'failed';
+  /** `missed`: the month has no invoice, but ended too long ago to send one automatically. */
+  outcome: 'generated' | 'exists' | 'missed' | 'failed';
   detail?: string;
 }
 
+/** Null if the workspace did not exist yet in the month that ended last. */
+async function invoiceLastMonth(tenant: Tenant, reference: Date): Promise<JobResult | null> {
+  const month = previousMonth(reference, tenant.timezone);
+  const period = monthRange(month, tenant.timezone);
+  if (tenant.createdAt >= period.end) return null;
+
+  const existing = await prisma.invoice.findUnique({
+    where: {
+      tenantId_periodStart: {
+        tenantId: tenant.id,
+        periodStart: new Date(`${period.firstDay}T00:00:00.000Z`),
+      },
+    },
+  });
+  if (existing) return { tenant: tenant.slug, month, outcome: 'exists', detail: existing.number };
+
+  if (reference.getTime() - period.end.getTime() > CATCH_UP_MS) {
+    const detail = 'generate it from the Invoices page if it is needed';
+    return { tenant: tenant.slug, month, outcome: 'missed', detail };
+  }
+
+  try {
+    const invoice = await generateInvoiceForMonth(tenant.id, month, {
+      notify: true,
+      onlyIfMissing: true,
+    });
+    return { tenant: tenant.slug, month, outcome: 'generated', detail: invoice.number };
+  } catch (err) {
+    // Another run or an admin got there first, and has sent the email.
+    if (err instanceof HttpError && err.statusCode === 409) {
+      return { tenant: tenant.slug, month, outcome: 'exists', detail: err.message };
+    }
+    throw err;
+  }
+}
+
 /**
- * Generates last month's invoice for every workspace that does not have one
- * yet. Scheduled for the 1st of each month; safe to run more than once.
+ * Invoices every workspace for the month that ended last in its own timezone. Months end at a
+ * different moment in each timezone, so this has to run every hour. It never replaces an invoice,
+ * and it is safe to run at any time and on several instances at once.
  */
 export async function runMonthlyInvoices(reference = new Date()): Promise<JobResult[]> {
   const tenants = await prisma.tenant.findMany({ orderBy: { name: 'asc' } });
   const results: JobResult[] = [];
 
   for (const tenant of tenants) {
-    const month = previousMonth(reference, tenant.timezone);
-    const period = monthRange(month, tenant.timezone);
-
-    const existing = await prisma.invoice.findUnique({
-      where: {
-        tenantId_periodStart: {
-          tenantId: tenant.id,
-          periodStart: new Date(`${period.firstDay}T00:00:00.000Z`),
-        },
-      },
-    });
-    if (existing) {
-      results.push({ tenant: tenant.slug, month, outcome: 'exists', detail: existing.number });
-      continue;
-    }
-
     try {
-      const invoice = await generateInvoiceForMonth(tenant.id, month, { notify: true });
-      results.push({ tenant: tenant.slug, month, outcome: 'generated', detail: invoice.number });
+      const result = await invoiceLastMonth(tenant, reference);
+      if (result) results.push(result);
     } catch (err) {
-      results.push({
-        tenant: tenant.slug,
-        month,
-        outcome: 'failed',
-        detail: err instanceof Error ? err.message : String(err),
-      });
+      const detail = err instanceof Error ? err.message : String(err);
+      results.push({ tenant: tenant.slug, month: 'last month', outcome: 'failed', detail });
     }
   }
   return results;
@@ -58,7 +84,10 @@ if (invokedDirectly) {
           `${result.tenant} ${result.month}: ${result.outcome}${result.detail ? ` (${result.detail})` : ''}`,
         );
       }
-      if (results.some((result) => result.outcome === 'failed')) process.exitCode = 1;
+      // A missed month also needs someone to act, so it must not pass unnoticed.
+      if (results.some(({ outcome }) => outcome === 'failed' || outcome === 'missed')) {
+        process.exitCode = 1;
+      }
     })
     .catch((err) => {
       console.error(err);
