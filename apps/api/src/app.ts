@@ -23,6 +23,7 @@ import { publicApiRoutes } from './routes/publicApi';
 import { resourceRoutes } from './routes/resources';
 import { tenantRoutes } from './routes/tenant';
 import { utilizationRoutes } from './routes/utilization';
+import { TooManyLoginFailures } from './services/loginThrottle';
 
 function defaultLogger(): FastifyServerOptions['logger'] {
   if (config.logLevel === 'silent') return false;
@@ -41,6 +42,9 @@ export async function buildApp({
   app.addHook('preValidation', requireStorableText);
 
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof TooManyLoginFailures) {
+      reply.header('Retry-After', error.retryAfterSeconds);
+    }
     if (error instanceof HttpError) {
       return reply.status(error.statusCode).send(error.toJSON());
     }

@@ -111,6 +111,9 @@ Public API keys:
   differences. Draft and issued invoices are corrected directly, and the same table keeps their old
   figures; `invoice_changed` says which of the two happened. Nothing is charged, refunded or emailed.
   The invoice pages show a paid invoice as issued, with its correction beside it.
+- **Failed sign-ins.** After 10 failures for one email address in 15 minutes, `POST /api/auth/login`
+  returns `429` with `Retry-After` until the 15 minutes are over, even for the right password. Unknown
+  addresses are treated the same. Successful sign-ins are never counted.
 - **Email.** Booking confirmations and other notices go to Mailpit in development.
 - **Logs.** Request URLs are logged without the values that could be personal data, such as a member
   search, and mail errors without the address. New query parameters are hidden until they are listed in

@@ -45,7 +45,7 @@ Found outside the backlog.
 | UP-5 | fixed | There was no CI; GitHub Actions now runs lint, formatting, type checks, API tests and e2e on every pull request, or only lint and formatting for changes to docs or the Claude workflows. |
 | UP-6 | deferred | Tokens stay valid after a password change. |
 | UP-7 | fixed | The JWT secret fell back to a public default in production, so anyone could forge a session; the API now refuses to start without a private one. |
-| UP-8 | deferred | Login attempts are not throttled. |
+| UP-8 | fixed | Login attempts were not throttled. 10 failures for one address in 15 minutes now block it until the 15 minutes are over. Accepted risk: someone can lock another person out this way. |
 | UP-9 | deferred | The welcome email contains the plaintext password. |
 | UP-10 | fixed | Regenerating an invoice deleted before creating, with no transaction. It is now atomic and can never replace a paid invoice. |
 | UP-11 | deferred | Regenerating an issued invoice applies current rates, not the rates at the time. |
@@ -80,6 +80,7 @@ Found outside the backlog.
 5. **Rate limits are counted in Postgres, not Redis (SW-117).** Counts are shared across API instances without adding a service.
 6. **The public API follows the web app's booking rules (SW-104).** It ignored opening hours and the workspace's maximum length, and had its own 12-hour limit.
 7. **Members see other people's bookings only as "Booked" (UP-17).** The owner's choice, 30 December 2026: names and titles can reveal private matters, and availability already hides them. Admins and owners still see everything. A setting for each workspace could be added later.
+8. **Failed sign-ins are limited per email address, not per IP address (UP-8).** We don't know the proxy setup, so an IP limit could block everyone behind one proxy. The cost is that someone who knows an address can keep its owner from signing in, for up to 15 minutes per 10 wrong guesses. People already signed in are not affected. Only a keyed hash of the address is stored.
 
 ## Pushback
 
