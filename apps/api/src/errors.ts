@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 
@@ -36,6 +37,16 @@ function formatZodIssues(error: ZodError) {
   }));
 }
 
+/**
+ * Prisma could not get a connection in time (P2024), or a transaction could not
+ * start or finish in time and was rolled back (P2028). Trying again is safe.
+ */
+function isDatabaseBusy(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError && ['P2024', 'P2028'].includes(error.code)
+  );
+}
+
 export function errorHandler(
   error: FastifyError | AppError | ZodError,
   request: FastifyRequest,
@@ -64,6 +75,18 @@ export function errorHandler(
     });
   }
 
+  if (isDatabaseBusy(error)) {
+    request.log.error({ err: error }, 'database busy');
+    return reply
+      .status(503)
+      .header('Retry-After', 1)
+      .send({
+        statusCode: 503,
+        error: statusText(503),
+        message: 'The service is busy. Please try again in a moment.',
+      });
+  }
+
   const statusCode = (error as FastifyError).statusCode ?? 500;
   if (statusCode >= 500) {
     request.log.error({ err: error }, 'unhandled error');
@@ -86,6 +109,7 @@ const STATUS_TEXT: Record<number, string> = {
   422: 'Unprocessable Entity',
   429: 'Too Many Requests',
   500: 'Internal Server Error',
+  503: 'Service Unavailable',
 };
 
 export function statusText(statusCode: number): string {

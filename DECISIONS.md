@@ -62,6 +62,7 @@ Found outside the backlog.
 | UP-22 | deferred | Invoice numbers are unique across workspaces, so two workspaces with the same prefix cannot both invoice a month. |
 | UP-23 | deferred | The invoice page rounds the tax rate to two decimals, so 8.875% is not shown exactly. |
 | UP-24 | fixed | Creating a member saved the opening balance and its credit history separately, so a failure could leave them different; simultaneous duplicate emails also got a 500 instead of a 409. |
+| UP-26 | fixed | When the database was too busy to start a transaction, requests got a 500; they now wait longer and then get a 503 with `Retry-After`. |
 
 ## Product decisions
 
