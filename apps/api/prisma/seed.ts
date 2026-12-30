@@ -112,6 +112,13 @@ function pickStartMinutes(resource: SeedResource, duration: number): number | nu
   return start;
 }
 
+/** A booking of the given length that starts at a wall-clock time in the workspace. */
+function localInterval(date: string, startMinutes: number, duration: number, timezone: string) {
+  const wallStart = `${date}T${pad(Math.floor(startMinutes / 60))}:${pad(startMinutes % 60)}:00`;
+  const start = fromZonedTime(wallStart, timezone);
+  return { start, end: new Date(start.getTime() + duration * MINUTE_MS) };
+}
+
 function overlaps(intervals: Interval[], wanted: Interval): boolean {
   return intervals.some((existing) => existing.start < wanted.end && existing.end > wanted.start);
 }
@@ -199,6 +206,7 @@ function generateBookings(
         notes: null,
         creditCost: creditsForBooking(resource.hourlyCreditCost, minutes),
         source,
+        apiTimesUtc: source === 'api',
         createdById: source === 'api' ? null : member.id,
         createdAt,
       },
@@ -206,8 +214,7 @@ function generateBookings(
     return true;
   };
 
-  // Bookings that arrived through the tenant's partner integration. These carry
-  // the request's local start and end times, the same as the public endpoint.
+  // Bookings that arrived through the tenant's partner integration.
   let partner = 0;
   while (partner < tenant.partnerBookings) {
     const resource = random.pick(roundTheClock);
@@ -216,14 +223,8 @@ function generateBookings(
     const startMinutes = random.chance(0.25)
       ? random.pick([22 * 60, 22.5 * 60, 23 * 60, 23 * 60, 23.5 * 60])
       : (pickStartMinutes(resource, duration) as number);
-    const endMinutes = startMinutes + duration;
-    const endDate = endMinutes >= 1440 ? addDaysToLocalDate(date, 1) : date;
-
-    const payload = {
-      startTime: `${date}T${pad(Math.floor(startMinutes / 60))}:${pad(startMinutes % 60)}:00`,
-      endTime: `${endDate}T${pad(Math.floor((endMinutes % 1440) / 60))}:${pad(endMinutes % 60)}:00`,
-    };
-    if (place(resource, new Date(payload.startTime), new Date(payload.endTime), 'api')) {
+    const { start, end } = localInterval(date, startMinutes, duration, tenant.timezone);
+    if (place(resource, start, end, 'api')) {
       partner += 1;
     }
   }
@@ -235,9 +236,7 @@ function generateBookings(
     const startMinutes = pickStartMinutes(resource, duration);
     if (startMinutes === null) continue;
 
-    const wallStart = `${date}T${pad(Math.floor(startMinutes / 60))}:${pad(startMinutes % 60)}:00`;
-    const start = fromZonedTime(wallStart, tenant.timezone);
-    const end = new Date(start.getTime() + duration * MINUTE_MS);
+    const { start, end } = localInterval(date, startMinutes, duration, tenant.timezone);
     place(resource, start, end, random.chance(0.06) ? 'admin' : 'web');
   }
 

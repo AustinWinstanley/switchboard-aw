@@ -1,7 +1,6 @@
 import type { Booking, Member, Prisma, Resource } from '@prisma/client';
 import {
   MIN_BOOKING_MINUTES,
-  SLOT_MINUTES,
   hasRole,
   type BookingDto,
   type BookingListResponse,
@@ -11,13 +10,14 @@ import {
 } from '@switchboard/shared';
 import { prisma } from '../db';
 import { forbidden, notFound, validationError } from '../errors';
+import { parseApiTime } from '../lib/apiTime';
 import type { PageParams } from '../lib/pagination';
 import { HOUR_MS, MINUTE_MS } from '../lib/time';
 import type { ApiClient } from '../plugins/apiKey';
 import type { AuthContext } from '../plugins/auth';
 import { toBookingDto } from '../serializers';
 import { notifyBookingCreated, sendCancellationNotice } from './bookingNotifications';
-import { validateAttendeeCount, validateBookingWindow } from './bookingRules';
+import { isOnSlotBoundary, validateAttendeeCount, validateBookingWindow } from './bookingRules';
 import { cancelBooking, fullRefund, insertBooking, type NewBooking } from './bookingWrites';
 import { loadResource, loadTenant } from './lookups';
 
@@ -28,6 +28,7 @@ type BookingWithRelations = Booking & { resource: Resource; member: Member };
 export interface PublicBookingInput {
   resourceId: string;
   memberEmail: string;
+  /** Workspace-local unless it carries an offset; see parseApiTime. */
   startTime: string;
   endTime: string;
   attendeeCount?: number;
@@ -146,11 +147,8 @@ export async function createBookingFromApi(
     throw notFound('MEMBER_NOT_FOUND', `No active member with email ${input.memberEmail}`);
   }
 
-  const start = new Date(input.startTime);
-  const end = new Date(input.endTime);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    throw validationError('startTime and endTime must be ISO 8601 date-times');
-  }
+  const start = parseApiTime('startTime', input.startTime, tenant.timezone);
+  const end = parseApiTime('endTime', input.endTime, tenant.timezone);
   if (end.getTime() <= start.getTime()) {
     throw validationError('endTime must be after startTime');
   }
@@ -162,7 +160,7 @@ export async function createBookingFromApi(
   if (end.getTime() - start.getTime() > API_MAX_BOOKING_HOURS * HOUR_MS) {
     throw validationError(`Bookings cannot be longer than ${API_MAX_BOOKING_HOURS} hours`);
   }
-  if (start.getMinutes() % SLOT_MINUTES !== 0 || end.getMinutes() % SLOT_MINUTES !== 0) {
+  if (!isOnSlotBoundary(start) || !isOnSlotBoundary(end)) {
     throw validationError('Bookings must start and end on the hour or half hour');
   }
   if (start.getTime() < Date.now()) {

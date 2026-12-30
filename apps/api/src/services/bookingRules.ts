@@ -7,7 +7,7 @@ import { MINUTE_MS, localHourOfDay, toLocalDate } from '../lib/time';
 const PAST_GRACE_MINUTES = 5;
 const MAX_ATTENDEES = 500;
 
-function isOnSlotBoundary(instant: Date): boolean {
+export function isOnSlotBoundary(instant: Date): boolean {
   return instant.getTime() % (SLOT_MINUTES * MINUTE_MS) === 0;
 }
 

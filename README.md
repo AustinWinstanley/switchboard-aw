@@ -215,8 +215,15 @@ curl -X POST http://localhost:3000/public/v1/bookings \
   }'
 ```
 
-`startTime` and `endTime` are local times in the workspace's timezone, without an offset. The member is
-charged credits and emailed a confirmation exactly as if they had booked in the web app.
+`startTime` and `endTime` are ISO 8601 date-times:
+
+- Without an offset, as above, they are local times in the workspace's timezone, all year round.
+- With `Z` or an offset (`2027-07-10T14:00:00+01:00`) they are that exact instant.
+- When the clocks go back, a local time that happens twice means the first one. Send an offset for the
+  second. A local time that is skipped when they go forward is refused with a `400`.
+
+Times in the response are always UTC. The member is charged credits and emailed a confirmation exactly
+as if they had booked in the web app.
 
 #### Rate limit
 

@@ -80,6 +80,7 @@ export async function insertBooking(
         creditCost,
         status: 'confirmed',
         source: input.source,
+        apiTimesUtc: input.source === 'api',
         createdById: input.createdById,
       },
     })
