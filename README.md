@@ -269,6 +269,8 @@ Errors are returned as:
 }
 ```
 
+Some `/api` routes, and the whole public API, use `{ "statusCode", "error", "message" }` instead (UP-19).
+
 ### Public API
 
 For partner integrations (website widgets, reception tablets). Authenticate with a workspace API key
@@ -318,7 +320,8 @@ until the next request will be accepted:
 }
 ```
 
-Keys never share an allowance, even within a workspace, and the web app's `/api` routes are not limited.
+Keys never share an allowance, even within a workspace, and this limit does not apply to the web app's
+`/api` routes.
 
 ## Tests
 

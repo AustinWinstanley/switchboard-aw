@@ -21,9 +21,12 @@ Data safety first, then wrong data, then customer-facing work. CI (UP-5) runs al
 | 11  | SW-106 | CSV export of bookings                                             |
 | 12  | SW-107 | Member search with pagination                                      |
 
-**Stretch, in order:** SW-103, SW-114, SW-109, SW-110.
+All twelve are done.
 
-**Deferred:** SW-108, SW-111, SW-112, SW-115, SW-118.
+**Added when there was time:** SW-114 (send credits to another member), SW-110 (utilization report), and
+more of the problems found along the way, listed under "Unplanned" in DECISIONS.md.
+
+**Deferred:** SW-103, SW-108, SW-109, SW-111, SW-112, SW-115 and SW-118. DECISIONS.md gives the reasons.
 
 ## How we work
 
@@ -42,10 +45,10 @@ Data safety first, then wrong data, then customer-facing work. CI (UP-5) runs al
 | Risk                                                                            | What we do about it                                                     |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Real data already contains overlaps, which would block the constraint migration | Check for overlaps first and fail with a clear message                  |
-| A stricter public API breaks partner integrations                               | Document the change; leave opening hours and maximum length for review  |
+| A stricter public API breaks partner integrations                               | Document the change, and ask the project owner before adding rules      |
 | Migrations change financial data                                                | Check the SQL by hand, test against existing data, and ask for approval |
 | Conflicts in `bookingService.ts` and `NewBookingPage.tsx`                       | One owner for the service; put work on the page in sequence             |
 
 ## Decisions
 
-Product decisions, one question still pending review, and pushback on SW-115 are recorded in [DECISIONS.md](DECISIONS.md#product-decisions).
+Product decisions and pushback on SW-115 are recorded in [DECISIONS.md](DECISIONS.md#product-decisions).
