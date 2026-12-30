@@ -1,10 +1,10 @@
 import type { Prisma, Resource, Tenant } from '@prisma/client';
 import {
+  HIDDEN_MEMBER_NAME,
   SLOT_MINUTES,
   hasRole,
   type AvailabilityResponse,
   type AvailabilitySlot,
-  type CalendarBooking,
   type CalendarDay,
   type CalendarResponse,
   type WeekAvailabilityResponse,
@@ -36,6 +36,11 @@ function findConfirmedBookings(
     orderBy: { startTime: 'asc' },
     include: { member: { select: { name: true } } },
   });
+}
+
+/** Members see who made a booking, and what for, only when it is their own. */
+function maySeeWhoBooked(actor: AuthContext, booking: { memberId: string }): boolean {
+  return booking.memberId === actor.id || hasRole(actor.role, 'admin');
 }
 
 export async function getResourceCalendar(
@@ -71,18 +76,30 @@ export async function getResourceCalendar(
     const day = days.find((entry) => entry.date === date);
     if (!day) continue;
 
-    const entry: CalendarBooking = {
+    const entry = {
       id: booking.id,
-      memberId: booking.memberId,
-      memberName: booking.member.name,
-      title: booking.title,
       startTime: booking.startTime.toISOString(),
       endTime: booking.endTime.toISOString(),
-      attendeeCount: booking.attendeeCount,
       status: booking.status,
       isMine: booking.memberId === actor.id,
     };
-    day.bookings.push(entry);
+    day.bookings.push(
+      maySeeWhoBooked(actor, booking)
+        ? {
+            ...entry,
+            memberId: booking.memberId,
+            memberName: booking.member.name,
+            title: booking.title,
+            attendeeCount: booking.attendeeCount,
+          }
+        : {
+            ...entry,
+            memberId: null,
+            memberName: HIDDEN_MEMBER_NAME,
+            title: null,
+            attendeeCount: null,
+          },
+    );
   }
 
   return {
@@ -147,7 +164,6 @@ async function availabilityOn(
     endTime: { gt: openings[0].opensAt },
   });
 
-  const showNames = hasRole(actor.role, 'admin');
   const now = Date.now();
   const slotMs = SLOT_MINUTES * MINUTE_MS;
 
@@ -167,9 +183,9 @@ async function availabilityOn(
         end: slotEnd.toISOString(),
         available: !taken && slotStart.getTime() >= now,
         bookedBy: taken
-          ? showNames || taken.memberId === actor.id
+          ? maySeeWhoBooked(actor, taken)
             ? taken.member.name
-            : 'Booked'
+            : HIDDEN_MEMBER_NAME
           : null,
       });
     }

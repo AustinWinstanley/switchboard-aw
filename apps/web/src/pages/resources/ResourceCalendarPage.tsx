@@ -1,7 +1,12 @@
 import clsx from 'clsx';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { RESOURCE_TYPE_LABELS, type CalendarBooking, type CalendarDay } from '@switchboard/shared';
+import {
+  RESOURCE_TYPE_LABELS,
+  type CalendarBooking,
+  type CalendarDay,
+  type VisibleCalendarBooking,
+} from '@switchboard/shared';
 import { useResourceCalendar } from '../../api/resources';
 import { useSession } from '../../auth/AuthContext';
 import { QueryError } from '../../components/Alert';
@@ -48,7 +53,7 @@ export function ResourceCalendarPage() {
   const { id = '' } = useParams<{ id: string }>();
   const { tenant, isAdmin } = useSession();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [selected, setSelected] = useState<CalendarBooking | null>(null);
+  const [selected, setSelected] = useState<VisibleCalendarBooking | null>(null);
 
   const timezone = tenant.timezone;
   const today = todayIn(timezone);
@@ -216,10 +221,10 @@ export function ResourceCalendarPage() {
                 />
               )}
               {column.placed.map(({ booking, startMinutes, endMinutes }) => (
-                <button
+                <BookingBlock
                   key={booking.id}
-                  type="button"
-                  onClick={() => setSelected(booking)}
+                  booking={booking}
+                  timezone={timezone}
                   style={{
                     top: ((startMinutes - firstHour * 60) / 60) * HOUR_HEIGHT + 1,
                     height: Math.max(
@@ -227,19 +232,8 @@ export function ResourceCalendarPage() {
                       MIN_BLOCK_HEIGHT,
                     ),
                   }}
-                  className={clsx(
-                    'absolute inset-x-1 z-10 overflow-clip rounded border-l-4 px-1.5 py-0.5 text-left text-xs leading-tight shadow-sm',
-                    booking.isMine
-                      ? 'border-brand-600 bg-brand-100 text-brand-900 hover:bg-brand-200'
-                      : 'border-slate-400 bg-slate-100 text-slate-700 hover:bg-slate-200',
-                  )}
-                >
-                  <span className="block truncate font-semibold">{booking.memberName}</span>
-                  <span className="block truncate">
-                    {formatTimeRange(booking.startTime, booking.endTime, timezone)}
-                  </span>
-                  {booking.title && <span className="block truncate">{booking.title}</span>}
-                </button>
+                  onOpen={setSelected}
+                />
               ))}
             </div>
           ))}
@@ -255,5 +249,52 @@ export function ResourceCalendarPage() {
         />
       )}
     </>
+  );
+}
+
+interface BookingBlockProps {
+  booking: CalendarBooking;
+  timezone: string;
+  style: CSSProperties;
+  onOpen: (booking: VisibleCalendarBooking) => void;
+}
+
+const BLOCK =
+  'absolute inset-x-1 z-10 overflow-clip rounded border-l-4 px-1.5 py-0.5 text-left text-xs leading-tight shadow-sm';
+
+function BookingBlock({ booking, timezone, style, onOpen }: BookingBlockProps) {
+  const content = (
+    <>
+      <span className="block truncate font-semibold">{booking.memberName}</span>
+      <span className="block truncate">
+        {formatTimeRange(booking.startTime, booking.endTime, timezone)}
+      </span>
+      {booking.title && <span className="block truncate">{booking.title}</span>}
+    </>
+  );
+
+  // Someone else's booking: there is nothing more to see, so there is nothing to open.
+  if (booking.memberId === null) {
+    return (
+      <div style={style} className={clsx(BLOCK, 'border-slate-300 bg-slate-100 text-slate-600')}>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(booking)}
+      style={style}
+      className={clsx(
+        BLOCK,
+        booking.isMine
+          ? 'border-brand-600 bg-brand-100 text-brand-900 hover:bg-brand-200'
+          : 'border-slate-400 bg-slate-100 text-slate-700 hover:bg-slate-200',
+      )}
+    >
+      {content}
+    </button>
   );
 }

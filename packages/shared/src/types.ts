@@ -1,6 +1,7 @@
 import type {
   BookingSource,
   BookingStatus,
+  HIDDEN_MEMBER_NAME,
   InvoiceStatus,
   LedgerType,
   ResourceType,
@@ -112,17 +113,31 @@ export interface BookingListResponse {
   pageSize: number;
 }
 
-export interface CalendarBooking {
+interface CalendarEntry {
   id: string;
-  memberId: string;
-  memberName: string;
-  title: string | null;
   startTime: IsoDateTime;
   endTime: IsoDateTime;
-  attendeeCount: number;
   status: BookingStatus;
   isMine: boolean;
 }
+
+/** A booking of the viewer's own, or any booking when the viewer is an admin or owner. */
+export interface VisibleCalendarBooking extends CalendarEntry {
+  memberId: string;
+  memberName: string;
+  title: string | null;
+  attendeeCount: number;
+}
+
+/** Someone else's booking, as other members see it: only that the time is taken. */
+export interface HiddenCalendarBooking extends CalendarEntry {
+  memberId: null;
+  memberName: typeof HIDDEN_MEMBER_NAME;
+  title: null;
+  attendeeCount: null;
+}
+
+export type CalendarBooking = VisibleCalendarBooking | HiddenCalendarBooking;
 
 export interface CalendarDay {
   date: LocalDate;

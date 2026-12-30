@@ -24,6 +24,9 @@ export const SLOT_MINUTES = 30;
 export const MIN_BOOKING_MINUTES = 30;
 export const DEFAULT_MAX_BOOKING_HOURS = 8;
 
+/** Shown in place of the member's name on a booking whose details the viewer may not see. */
+export const HIDDEN_MEMBER_NAME = 'Booked';
+
 export const SORT_ORDERS = ['asc', 'desc'] as const;
 export type SortOrder = (typeof SORT_ORDERS)[number];
 

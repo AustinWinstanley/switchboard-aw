@@ -54,7 +54,7 @@ Found outside the backlog.
 | UP-14 | fixed | `GET /api/bookings` ignored its `resourceId` filter; the route now passes it on. |
 | UP-15 | fixed | The README listed routes and parameters that do not exist, and left out others that do; it now matches the registered routes. |
 | UP-16 | fixed | Several kinds of bad input returned 500; they now get a 400. Calendar dates at the end of year 9999 still return 500. |
-| UP-17 | deferred | The calendar shows member names and booking titles to all members. |
+| UP-17 | fixed | The calendar gave every member the names, titles and attendee counts of everyone's bookings; other people's now show only as "Booked". |
 | UP-18 | deferred | Edit is offered on past bookings. |
 | UP-19 | deferred | The API uses two competing error formats. |
 | UP-20 | deferred | Unused code remains, such as `lib/icsExport.ts`. |
@@ -79,6 +79,7 @@ Found outside the backlog.
 4. **Deleted members (SW-116).** Remaining credits are frozen. Text typed by people is cleared, because it can contain personal data: booking titles, notes and cancellation reasons, notes on credit changes, and the other member's copy of a transfer note. Amounts, dates and types stay. Nobody can delete themselves, and a deletion is refused until the workspace's contact email no longer belongs to the member, because invoices are sent there.
 5. **Rate limits are counted in Postgres, not Redis (SW-117).** Counts are shared across API instances without adding a service.
 6. **The public API follows the web app's booking rules (SW-104).** It ignored opening hours and the workspace's maximum length, and had its own 12-hour limit.
+7. **Members see other people's bookings only as "Booked" (UP-17).** The owner's choice, 30 December 2026: names and titles can reveal private matters, and availability already hides them. Admins and owners still see everything. A setting for each workspace could be added later.
 
 ## Pushback
 

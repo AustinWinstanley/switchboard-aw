@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { formatCredits, type CalendarBooking } from '@switchboard/shared';
+import { formatCredits, type VisibleCalendarBooking } from '@switchboard/shared';
 import { useBooking } from '../../api/bookings';
-import { errorMessage, isApiError } from '../../api/client';
+import { errorMessage } from '../../api/client';
 import { useSession } from '../../auth/AuthContext';
 import { Alert } from '../../components/Alert';
 import { BookingStatusBadge } from '../../components/Badge';
@@ -13,7 +13,7 @@ import { CancelBookingForm } from '../bookings/CancelBookingForm';
 
 interface BookingDetailModalProps {
   // The calendar entry; shown straight away while the full booking loads.
-  booking: CalendarBooking;
+  booking: VisibleCalendarBooking;
   resourceName: string;
   canCancel: boolean;
   onClose: () => void;
@@ -81,9 +81,7 @@ export function BookingDetailModal({
       )}
       {detail.isError && (
         <Alert tone="info" className="mt-4">
-          {isApiError(detail.error, 403) || isApiError(detail.error, 404)
-            ? 'Credit cost and notes are only shown for your own bookings.'
-            : `The full booking could not be loaded. ${errorMessage(detail.error)}`}
+          The full booking could not be loaded. {errorMessage(detail.error)}
         </Alert>
       )}
 
