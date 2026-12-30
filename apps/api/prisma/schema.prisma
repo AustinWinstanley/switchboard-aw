@@ -142,14 +142,27 @@ model Booking {
   createdAt     DateTime      @default(now()) @map("created_at")
   updatedAt     DateTime      @updatedAt @map("updated_at")
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id])
-  resource      Resource       @relation(fields: [resourceId], references: [id])
-  member        Member         @relation(fields: [memberId], references: [id])
+  tenant        Tenant                 @relation(fields: [tenantId], references: [id])
+  resource      Resource               @relation(fields: [resourceId], references: [id])
+  member        Member                 @relation(fields: [memberId], references: [id])
   ledgerEntries CreditLedger[]
+  correction    BookingTimeCorrection?
 
   @@index([tenantId, startTime])
   @@index([memberId, startTime])
   @@map("bookings")
+}
+
+/// The original times of public API bookings that SW-104 moved to the right time.
+model BookingTimeCorrection {
+  bookingId         String   @id @map("booking_id")
+  originalStartTime DateTime @map("original_start_time")
+  originalEndTime   DateTime @map("original_end_time")
+  correctedAt       DateTime @default(now()) @map("corrected_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("booking_time_corrections")
 }
 
 model CreditLedger {

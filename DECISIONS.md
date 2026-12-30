@@ -16,7 +16,7 @@ Each change updates its own row in the same commit as the work.
 | SW-101 | planned | Members email the front desk for every cancellation; needs the transactional writes from UP-2 first. |
 | SW-102 | planned | Fire-safety complaint; must hold for every way of making or editing a booking. |
 | SW-103 | stretch | Useful, but builds on booking rules that must be correct first. |
-| SW-104 | planned | New bookings and the calendar are now right all year round; correcting the past Fernhill API bookings needs approval first. |
+| SW-104 | done | The public API read local times as UTC, so summer bookings were an hour late. Times are now converted, and past bookings corrected with their original times kept. |
 | SW-105 | planned | Issued invoices do not add up; customers' finance teams have noticed. New invoices are fixed; correcting existing ones is next. |
 | SW-106 | done | Admins needed bookings in a spreadsheet; added a CSV export by local start date, with all statuses. |
 | SW-107 | done | The Members page loaded everyone, which does not suit 2,000+ members; search, sorting and paging now happen on the server. |
@@ -64,6 +64,7 @@ Found outside the backlog.
 | UP-24 | fixed | Creating a member saved the opening balance and its credit history separately, so a failure could leave them different; simultaneous duplicate emails also got a 500 instead of a 409. |
 | UP-26 | fixed | When the database was too busy to start a transaction, requests got a 500; they now wait longer and then get a 503 with `Retry-After`. |
 | UP-25 | fixed | A member deactivated, or a resource closed or repriced, while a booking was in progress was still booked at the old values; both are now locked and read again. |
+| UP-27 | deferred | Drop `bookings.api_times_utc` once the SW-104 correction has been deployed everywhere and no server from before the fix is running. |
 
 ## Product decisions
 
