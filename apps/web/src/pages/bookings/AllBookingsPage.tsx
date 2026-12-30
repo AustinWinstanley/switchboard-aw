@@ -25,6 +25,7 @@ import {
   zonedToUtc,
 } from '../../lib/dates';
 import { CancelBookingForm } from './CancelBookingForm';
+import { ExportBookingsModal } from './ExportBookingsModal';
 
 const PAGE_SIZE = 25;
 
@@ -46,6 +47,7 @@ export function AllBookingsPage() {
   const timezone = tenant.timezone;
   const [searchParams, setSearchParams] = useSearchParams();
   const [cancelling, setCancelling] = useState<BookingDto | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const fromParam = searchParams.get('from');
   const toParam = searchParams.get('to');
@@ -102,6 +104,11 @@ export function AllBookingsPage() {
       <PageHeader
         title="All bookings"
         description={`Every booking in ${tenant.name}, newest first. Times are in ${timezoneAbbreviation(timezone)}.`}
+        actions={
+          <Button variant="secondary" onClick={() => setExporting(true)}>
+            Export CSV
+          </Button>
+        }
       />
 
       <div className="mb-4 grid items-end gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3 lg:grid-cols-6">
@@ -203,6 +210,14 @@ export function AllBookingsPage() {
             onPageChange={goToPage}
           />
         </div>
+      )}
+
+      {exporting && (
+        <ExportBookingsModal
+          initialFrom={from}
+          initialTo={to}
+          onClose={() => setExporting(false)}
+        />
       )}
 
       {cancelling && (

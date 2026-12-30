@@ -38,6 +38,7 @@ type QueryParams = Record<string, string | number | boolean | null | undefined>;
 
 interface RequestOptions {
   query?: QueryParams;
+  accept?: string;
   body?: unknown;
   // A failed login is a 401 as well, but it must not end the current session.
   keepSessionOn401?: boolean;
@@ -76,8 +77,16 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, message || label || fallback);
 }
 
-async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+const networkError = () =>
+  new ApiError(
+    0,
+    'Could not reach the server. Check your connection and try again.',
+    'NETWORK_ERROR',
+  );
+
+/** Sends an authenticated request and throws an ApiError unless it succeeds. */
+async function send(method: string, path: string, options: RequestOptions): Promise<Response> {
+  const headers: Record<string, string> = { Accept: options.accept ?? 'application/json' };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -90,11 +99,7 @@ async function request<T>(method: string, path: string, options: RequestOptions 
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
   } catch {
-    throw new ApiError(
-      0,
-      'Could not reach the server. Check your connection and try again.',
-      'NETWORK_ERROR',
-    );
+    throw networkError();
   }
 
   if (!response.ok) {
@@ -104,9 +109,32 @@ async function request<T>(method: string, path: string, options: RequestOptions 
     }
     throw error;
   }
+  return response;
+}
 
+async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(method, path, options);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+export interface DownloadedFile {
+  blob: Blob;
+  // The name the server suggests, if it sent one.
+  name: string | null;
+}
+
+// A plain link cannot carry the bearer token, so files are fetched like any other request.
+async function download(path: string, query?: QueryParams): Promise<DownloadedFile> {
+  const response = await send('GET', path, { query, accept: '*/*' });
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? null;
+  try {
+    return { blob: await response.blob(), name };
+  } catch {
+    // The connection dropped part-way. Never hand over an incomplete file.
+    throw networkError();
+  }
 }
 
 export const api = {
@@ -115,6 +143,7 @@ export const api = {
     request<T>('POST', path, { ...options, body: body ?? {} }),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, { body }),
   delete: <T = void>(path: string) => request<T>('DELETE', path),
+  download,
 };
 
 export function isApiError(error: unknown, codeOrStatus?: string | number): error is ApiError {
