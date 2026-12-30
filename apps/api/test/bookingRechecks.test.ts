@@ -4,6 +4,7 @@ import request, { type Response } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/db';
 import { generateApiKey } from '../src/lib/apiKeys';
+import { cancelBooking, fullRefund } from '../src/services/bookingWrites';
 import {
   authHeader,
   createMember,
@@ -61,17 +62,17 @@ describe('changes made while a booking is in progress', () => {
   }
 
   /**
-   * Makes a change but commits it only once the booking request, which has already
-   * read the old values, is waiting for the changed row.
+   * Makes a change but commits it only once the request, which has already read the
+   * old values, is waiting for the changed row.
    */
-  async function whileBooking(
+  async function meanwhile(
     change: (tx: Prisma.TransactionClient) => Promise<unknown>,
-    book: () => Promise<Response>,
+    send: () => Promise<Response>,
   ): Promise<Response> {
     let pending: Promise<Response> | undefined;
     await prisma.$transaction(async (tx) => {
       await change(tx);
-      pending = book();
+      pending = send();
       await waitForBlockedQuery();
     });
     return pending as Promise<Response>;
@@ -92,7 +93,7 @@ describe('changes made while a booking is in progress', () => {
     async (hourlyCreditCost) => {
       await prisma.resource.update({ where: { id: room.id }, data: { hourlyCreditCost } });
 
-      const response = await whileBooking(deactivateMember, bookOnBehalf);
+      const response = await meanwhile(deactivateMember, bookOnBehalf);
 
       expect(response.status).toBe(400);
       expect(response.body.error).toEqual({
@@ -104,7 +105,7 @@ describe('changes made while a booking is in progress', () => {
   );
 
   it('answers the public API with its usual 404 for a member who was just deactivated', async () => {
-    const response = await whileBooking(deactivateMember, bookViaApi);
+    const response = await meanwhile(deactivateMember, bookViaApi);
 
     expect(response.status).toBe(404);
     expect(response.body.message).toBe(`No active member with email ${member.email}`);
@@ -112,7 +113,7 @@ describe('changes made while a booking is in progress', () => {
   });
 
   it('refuses a resource that was just taken out of use', async () => {
-    const response = await whileBooking(changeRoom({ isActive: false }), bookOnBehalf);
+    const response = await meanwhile(changeRoom({ isActive: false }), bookOnBehalf);
 
     expect(response.status).toBe(400);
     expect(response.body.error.message).toBe('Boardroom is not available for booking');
@@ -120,7 +121,7 @@ describe('changes made while a booking is in progress', () => {
   });
 
   it('answers the public API with its usual 404 for a resource just taken out of use', async () => {
-    const response = await whileBooking(changeRoom({ isActive: false }), bookViaApi);
+    const response = await meanwhile(changeRoom({ isActive: false }), bookViaApi);
 
     expect(response.status).toBe(404);
     expect(response.body.message).toBe('Resource not found');
@@ -128,10 +129,37 @@ describe('changes made while a booking is in progress', () => {
   });
 
   it('charges the price that is current when the booking is made', async () => {
-    const response = await whileBooking(changeRoom({ hourlyCreditCost: 6 }), bookOnBehalf);
+    const response = await meanwhile(changeRoom({ hourlyCreditCost: 6 }), bookOnBehalf);
 
     expect(response.status).toBe(201);
     expect(response.body.creditCost).toBe(6);
     expect(await creditTotals(member.id)).toEqual({ balance: 14, ledger: 14 });
+  });
+
+  it('refuses an edit to a booking that was just cancelled', async () => {
+    const { id } = (await bookOnBehalf()).body as { id: string };
+    const booking = await prisma.booking.findUniqueOrThrow({ where: { id } });
+
+    const response = await meanwhile(
+      (tx) =>
+        cancelBooking(tx, {
+          booking,
+          cancelledById: admin.id,
+          reason: null,
+          refundPolicy: fullRefund,
+        }),
+      async () =>
+        request(app.server)
+          .patch(`/api/bookings/${id}`)
+          .set(authHeader(member))
+          .send({ title: 'Too late' }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe('Cancelled bookings cannot be edited');
+    expect(await prisma.booking.findUnique({ where: { id } })).toMatchObject({
+      status: 'cancelled',
+      title: null,
+    });
   });
 });

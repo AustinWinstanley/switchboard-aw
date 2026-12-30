@@ -89,6 +89,12 @@ describe('deleting a member', () => {
     return booking;
   }
 
+  const bookingText = (booking: Booking) =>
+    prisma.booking.findUnique({
+      where: { id: booking.id },
+      select: { title: true, notes: true, cancelReason: true },
+    });
+
   describe('personal data', () => {
     it('is gone from every table', async () => {
       await prisma.member.update({ where: { id: member.id }, data: { lastLoginAt: new Date() } });
@@ -445,6 +451,27 @@ describe('deleting a member', () => {
       expect(await reload(member)).toEqual(before);
     });
 
+    it('refuses edits and cancellations of past bookings, even free ones', async () => {
+      const booking = await addBooking(fromNow(-24), { creditCost: 0 });
+      await remove(admin, member);
+
+      const edit = await request(app.server)
+        .patch(`/api/bookings/${booking.id}`)
+        .set(authHeader(admin))
+        .send({ title: 'Jane Zyxwvut' });
+      const cancellation = await request(app.server)
+        .post(`/api/admin/bookings/${booking.id}/cancel`)
+        .set(authHeader(admin))
+        .send({ reason: 'Jane Zyxwvut was ill' });
+
+      for (const response of [edit, cancellation]) {
+        expect(response.status).toBe(409);
+        expect(response.body.error.code).toBe('MEMBER_DELETED');
+      }
+      expect(await prisma.emailLog.count()).toBe(0);
+      expect(await bookingText(booking)).toEqual({ title: null, notes: null, cancelReason: null });
+    });
+
     it('lets the email address be used by a new member with no history', async () => {
       await addBooking(fromNow(-24));
       await remove(admin, member);
@@ -528,6 +555,22 @@ describe('deleting a member', () => {
       expect(booking.status).toBeLessThan(500);
       expect(await prisma.booking.count({ where: { memberId: member.id } })).toBe(0);
       expect(await creditTotals(member.id)).toEqual({ balance: 100, ledger: 100 });
+    });
+
+    it('does not let an edit put text back on a past booking', async () => {
+      const booking = await addBooking(fromNow(-24), { title: 'Jane Zyxwvut' });
+
+      const edit = await deleteJustBefore(
+        lockRoom,
+        request(app.server)
+          .patch(`/api/bookings/${booking.id}`)
+          .set(authHeader(admin))
+          .send({ title: 'Jane Zyxwvut', notes: 'Call Jane' }),
+      );
+
+      expect(edit.status).toBe(409);
+      expect(edit.body.error.code).toBe('MEMBER_DELETED');
+      expect(await bookingText(booking)).toEqual({ title: null, notes: null, cancelReason: null });
     });
 
     it('refuses a credit change', async () => {
