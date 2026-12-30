@@ -44,7 +44,8 @@ export const queryKeys = {
     all: ['resources'] as const,
     list: (filters: ResourceListFilters) => ['resources', 'list', filters] as const,
     calendar: (id: string, weekStart: string) => ['resources', 'calendar', id, weekStart] as const,
-    availability: (id: string, date: string) => ['resources', 'availability', id, date] as const,
+    availability: (id: string, weekStart: string) =>
+      ['resources', 'availability', id, weekStart] as const,
   },
   bookings: {
     all: ['bookings'] as const,

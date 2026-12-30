@@ -1,11 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  AvailabilityResponse,
   CalendarResponse,
   ResourceDto,
   ResourceInput,
   ResourceListItem,
   ResourceUpdateInput,
+  WeekAvailabilityResponse,
 } from '@switchboard/shared';
 import { api } from './client';
 import { queryKeys, type ResourceListFilters } from './queryKeys';
@@ -32,13 +32,16 @@ export function useResourceCalendar(id: string, weekStart: string) {
   });
 }
 
-export function availabilityQuery(resourceId: string, date: string) {
-  return {
-    queryKey: queryKeys.resources.availability(resourceId, date),
-    queryFn: () => api.get<AvailabilityResponse>(`/resources/${resourceId}/availability`, { date }),
+export function useWeekAvailability(resourceId: string, weekStart: string) {
+  return useQuery({
+    queryKey: queryKeys.resources.availability(resourceId, weekStart),
+    queryFn: () =>
+      api.get<WeekAvailabilityResponse>(`/resources/${resourceId}/availability/week`, {
+        weekStart,
+      }),
     enabled: resourceId !== '',
     staleTime: 30_000,
-  };
+  });
 }
 
 export function useCreateResource() {

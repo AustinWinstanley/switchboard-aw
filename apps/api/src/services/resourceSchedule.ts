@@ -1,4 +1,4 @@
-import type { Prisma, Tenant } from '@prisma/client';
+import type { Prisma, Resource, Tenant } from '@prisma/client';
 import {
   SLOT_MINUTES,
   hasRole,
@@ -7,6 +7,7 @@ import {
   type CalendarBooking,
   type CalendarDay,
   type CalendarResponse,
+  type WeekAvailabilityResponse,
 } from '@switchboard/shared';
 import { prisma } from '../db';
 import { validationError } from '../errors';
@@ -106,49 +107,82 @@ export async function getResourceAvailability(
   const tenant = await loadTenant(actor.tenantId);
   const date = dateParam ?? toLocalDate(new Date(), tenant.timezone);
 
-  const opensAt = localTimeToUtc(date, resource.availableFrom, 0, tenant.timezone);
-  const closesAt = localTimeToUtc(date, resource.availableUntil, 0, tenant.timezone);
+  const [day] = await availabilityOn([date], resource, tenant, actor);
+  return day;
+}
 
-  // Unlike the calendar, this includes bookings that began the day before.
-  const dayBookings = await findConfirmedBookings(resource.id, {
-    startTime: { lt: closesAt },
-    endTime: { gt: opensAt },
+export async function getResourceWeekAvailability(
+  actor: AuthContext,
+  resourceId: string,
+  weekStartParam?: string,
+): Promise<WeekAvailabilityResponse> {
+  if (weekStartParam !== undefined && !isLocalDate(weekStartParam)) {
+    throw validationError('weekStart must be a date formatted as YYYY-MM-DD');
+  }
+
+  const resource = await loadResource(actor.tenantId, resourceId);
+  const tenant = await loadTenant(actor.tenantId);
+  const weekStart = startOfLocalWeek(weekStartParam ?? toLocalDate(new Date(), tenant.timezone));
+
+  const dates = Array.from({ length: 7 }, (_, offset) => addDaysToLocalDate(weekStart, offset));
+  return { weekStart, days: await availabilityOn(dates, resource, tenant, actor) };
+}
+
+/** Availability on each of `dates`, which must be in order. Reads the bookings once for them all. */
+async function availabilityOn(
+  dates: string[],
+  resource: Resource,
+  tenant: Tenant,
+  actor: AuthContext,
+): Promise<AvailabilityResponse[]> {
+  const openings = dates.map((date) => ({
+    date,
+    opensAt: localTimeToUtc(date, resource.availableFrom, 0, tenant.timezone),
+    closesAt: localTimeToUtc(date, resource.availableUntil, 0, tenant.timezone),
+  }));
+
+  // Unlike the calendar, this includes bookings that began before the first day.
+  const bookings = await findConfirmedBookings(resource.id, {
+    startTime: { lt: openings[openings.length - 1].closesAt },
+    endTime: { gt: openings[0].opensAt },
   });
 
   const showNames = hasRole(actor.role, 'admin');
   const now = Date.now();
   const slotMs = SLOT_MINUTES * MINUTE_MS;
 
-  const slots: AvailabilitySlot[] = [];
-  let bookedMinutes = 0;
-  for (let cursor = opensAt.getTime(); cursor < closesAt.getTime(); cursor += slotMs) {
-    const slotStart = new Date(cursor);
-    const slotEnd = new Date(cursor + slotMs);
-    const taken = dayBookings.find(
-      (booking) => booking.startTime < slotEnd && booking.endTime > slotStart,
-    );
+  return openings.map(({ date, opensAt, closesAt }) => {
+    const slots: AvailabilitySlot[] = [];
+    let bookedMinutes = 0;
+    for (let cursor = opensAt.getTime(); cursor < closesAt.getTime(); cursor += slotMs) {
+      const slotStart = new Date(cursor);
+      const slotEnd = new Date(cursor + slotMs);
+      const taken = bookings.find(
+        (booking) => booking.startTime < slotEnd && booking.endTime > slotStart,
+      );
 
-    if (taken) bookedMinutes += SLOT_MINUTES;
-    slots.push({
-      start: slotStart.toISOString(),
-      end: slotEnd.toISOString(),
-      available: !taken && slotStart.getTime() >= now,
-      bookedBy: taken
-        ? showNames || taken.memberId === actor.id
-          ? taken.member.name
-          : 'Booked'
-        : null,
-    });
-  }
+      if (taken) bookedMinutes += SLOT_MINUTES;
+      slots.push({
+        start: slotStart.toISOString(),
+        end: slotEnd.toISOString(),
+        available: !taken && slotStart.getTime() >= now,
+        bookedBy: taken
+          ? showNames || taken.memberId === actor.id
+            ? taken.member.name
+            : 'Booked'
+          : null,
+      });
+    }
 
-  return {
-    resourceId: resource.id,
-    date,
-    timezone: tenant.timezone,
-    slots,
-    bookedMinutes,
-    openMinutes: Math.round((closesAt.getTime() - opensAt.getTime()) / MINUTE_MS),
-  };
+    return {
+      resourceId: resource.id,
+      date,
+      timezone: tenant.timezone,
+      slots,
+      bookedMinutes,
+      openMinutes: Math.round((closesAt.getTime() - opensAt.getTime()) / MINUTE_MS),
+    };
+  });
 }
 
 export interface ResourceUsage {

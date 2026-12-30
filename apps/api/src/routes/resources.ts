@@ -7,7 +7,11 @@ import {
 } from '@switchboard/shared';
 import { validationError } from '../errors';
 import { authenticate, requireRole } from '../plugins/auth';
-import { getResourceAvailability, getResourceCalendar } from '../services/resourceSchedule';
+import {
+  getResourceAvailability,
+  getResourceCalendar,
+  getResourceWeekAvailability,
+} from '../services/resourceSchedule';
 import {
   createResource,
   getResource,
@@ -67,6 +71,13 @@ export async function resourceRoutes(app: FastifyInstance): Promise<void> {
     '/resources/:id/availability',
     async (request) => {
       return getResourceAvailability(request.user, request.params.id, request.query.date);
+    },
+  );
+
+  app.get<{ Params: IdParams; Querystring: { weekStart?: string } }>(
+    '/resources/:id/availability/week',
+    async (request) => {
+      return getResourceWeekAvailability(request.user, request.params.id, request.query.weekStart);
     },
   );
 }

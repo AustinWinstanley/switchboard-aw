@@ -1,10 +1,14 @@
 import type { Member, Prisma, Resource, Tenant } from '@prisma/client';
-import type { AvailabilityResponse, ResourceListItem } from '@switchboard/shared';
+import type {
+  AvailabilityResponse,
+  ResourceListItem,
+  WeekAvailabilityResponse,
+} from '@switchboard/shared';
 import type { FastifyInstance } from 'fastify';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/db';
-import { formatLocal } from '../src/lib/time';
+import { HOUR_MS, formatLocal } from '../src/lib/time';
 import {
   authHeader,
   createMember,
@@ -158,6 +162,75 @@ describe('what is booked on a resource', () => {
         .query({ date: '2027-07-07' })
         .set(authHeader(outsider));
       expect(response.status).toBe(404);
+    });
+  });
+
+  describe('availability for a week', () => {
+    function getWeek(weekStart?: string, as = member) {
+      return request(app.server)
+        .get(`/api/resources/${desk.id}/availability/week`)
+        .query({ weekStart })
+        .set(authHeader(as));
+    }
+
+    it.each([
+      ['an ordinary week', '2027-07-05', '2027-07-11'],
+      ['the week clocks go forward', '2027-03-22', '2027-03-28'],
+      ['the week clocks go back', '2027-10-25', '2027-10-31'],
+    ])('gives the same answer as asking day by day in %s', async (_, monday, sunday) => {
+      // Runs in from the week before, across a midnight, across the clock change, and out again.
+      const mondayMidnight = Date.parse(monday);
+      await bookingAt(
+        new Date(mondayMidnight - 3 * HOUR_MS).toISOString(),
+        new Date(mondayMidnight + HOUR_MS / 2).toISOString(),
+      );
+      await bookingAt(`${monday}T22:00:00Z`, `${monday}T23:59:00Z`);
+      await bookingAt(`${sunday}T00:30:00Z`, `${sunday}T02:00:00Z`);
+      await bookingAt(`${sunday}T22:00:00Z`, `${sunday}T23:59:00Z`);
+
+      const response = await getWeek(monday);
+      const byDay = [];
+      for (let offset = 0; offset < 7; offset += 1) {
+        const date = new Date(mondayMidnight + offset * 24 * HOUR_MS);
+        const single = await request(app.server)
+          .get(`/api/resources/${desk.id}/availability`)
+          .query({ date: date.toISOString().slice(0, 10) })
+          .set(authHeader(member));
+        byDay.push(single.body);
+      }
+
+      expect(response.status).toBe(200);
+      const body = response.body as WeekAvailabilityResponse;
+      expect(body.weekStart).toBe(monday);
+      expect(body.days.map((day) => day.date).at(-1)).toBe(sunday);
+      expect(body.days).toEqual(byDay);
+      expect(body.days.filter((day) => day.bookedMinutes > 0).length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('starts on Monday whichever day is asked for', async () => {
+      expect((await getWeek('2027-07-08')).body.weekStart).toBe('2027-07-05');
+    });
+
+    it('starts from the current local week by default', async () => {
+      // Already Monday 12 July in London, still Sunday in UTC.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-07-11T23:30:00Z') });
+      expect((await getWeek()).body.weekStart).toBe('2027-07-12');
+    });
+
+    it('rejects a date that does not exist', async () => {
+      expect((await getWeek('2027-02-30')).status).toBe(400);
+    });
+
+    it('hides names from other members and the resource from other workspaces', async () => {
+      await bookingAt('2027-07-07T09:00:00Z', '2027-07-07T09:30:00Z');
+      const stranger = await createMember(tenant, 'member');
+      const outsider = await createMember(await createTenant(), 'admin');
+
+      const seen = JSON.stringify((await getWeek('2027-07-05', stranger)).body);
+
+      expect(seen).toContain('"bookedBy":"Booked"');
+      expect(seen).not.toContain('Robin Vale');
+      expect((await getWeek('2027-07-05', outsider)).status).toBe(404);
     });
   });
 
