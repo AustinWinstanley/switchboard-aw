@@ -91,6 +91,9 @@ Public API keys:
   must never overlap; the database also enforces this for bookings starting from November 2026.
   Bookings start and end on the hour or half hour and cost `hourly credit cost x hours`, rounded up
   to a whole credit.
+- **Cancelling.** Members can cancel their own bookings until they start. With at least the workspace's
+  cancellation window of notice (24 hours by default) they get every credit back; after that, a
+  percentage (50% by default), rounded down. Admins can cancel any booking, always with a full refund.
 - **Invoices.** After each month ends an invoice is generated per workspace: the platform
   subscription plus one line per resource for the hours booked that month, plus tax. Each line is
   rounded to a cent (half up), the subtotal is the sum of the rounded lines, tax is the subtotal times
@@ -141,6 +144,8 @@ All `/api` routes except login take `Authorization: Bearer <token>`.
 | POST   | `/api/bookings`                  | `{ resourceId, startTime, endTime, attendeeCount, title?, notes?, memberId? }`, times as UTC ISO strings |
 | GET    | `/api/bookings/:id`              | Own bookings only; admins can read any in the workspace                                                  |
 | PATCH  | `/api/bookings/:id`              | Title, notes, attendee count                                                                             |
+| GET    | `/api/bookings/:id/cancellation` | What the member would get back by cancelling now                                                         |
+| POST   | `/api/bookings/:id/cancel`       | Own bookings that have not started. Refunds by the workspace's cancellation policy                       |
 | GET    | `/api/admin/bookings`            | Admin. `?from=&to=&resourceId=&memberId=&status=`                                                        |
 | GET    | `/api/admin/bookings/export`     | Admin. `?from=YYYY-MM-DD&to=YYYY-MM-DD`, both required. See [Bookings export](#bookings-export)          |
 | POST   | `/api/admin/bookings/:id/cancel` | Admin. Refunds the booking in full                                                                       |

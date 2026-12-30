@@ -3,6 +3,8 @@ import {
   hasRole,
   type BookingDto,
   type BookingListResponse,
+  type CancelBookingResponse,
+  type CancellationQuote,
   type BookingStatus,
   type CreateBookingInput,
   type UpdateBookingInput,
@@ -16,8 +18,9 @@ import type { ApiClient } from '../plugins/apiKey';
 import type { AuthContext } from '../plugins/auth';
 import { toBookingDto } from '../serializers';
 import { notifyBookingCreated, sendCancellationNotice } from './bookingNotifications';
-import { assertFitsCapacity, validateBookingWindow } from './bookingRules';
+import { assertFitsCapacity, cancellationRefund, validateBookingWindow } from './bookingRules';
 import {
+  alreadyCancelledError,
   cancelBooking,
   fullRefund,
   inactiveMemberError,
@@ -220,6 +223,57 @@ export async function updateBooking(
     });
   });
   return toBookingDto(updated);
+}
+
+async function loadCancellableBooking(
+  actor: AuthContext,
+  bookingId: string,
+  now: Date,
+): Promise<Booking> {
+  const booking = await loadBookingForTenant(actor.tenantId, bookingId);
+  if (booking.memberId !== actor.id) {
+    throw forbidden('You can only cancel your own bookings');
+  }
+  if (booking.status !== 'confirmed') throw alreadyCancelledError();
+  if (booking.startTime.getTime() <= now.getTime()) {
+    throw validationError('This booking has already started, so it can no longer be cancelled');
+  }
+  return booking;
+}
+
+export async function quoteCancellation(
+  actor: AuthContext,
+  bookingId: string,
+): Promise<CancellationQuote> {
+  const now = new Date();
+  const booking = await loadCancellableBooking(actor, bookingId, now);
+  const tenant = await loadTenant(actor.tenantId);
+  return {
+    refundCredits: cancellationRefund(booking, tenant, now),
+    creditCost: booking.creditCost,
+    windowHours: tenant.cancellationWindowHours,
+  };
+}
+
+/** Members cancel their own bookings; the workspace's policy decides the refund. */
+export async function cancelOwnBooking(
+  actor: AuthContext,
+  bookingId: string,
+): Promise<CancelBookingResponse> {
+  // One moment decides everything, so waiting for a lock cannot lower the refund.
+  const now = new Date();
+  const existing = await loadCancellableBooking(actor, bookingId, now);
+  const tenant = await loadTenant(actor.tenantId);
+
+  const { booking, refunded } = await prisma.$transaction((tx) =>
+    cancelBooking(tx, {
+      booking: existing,
+      cancelledById: actor.id,
+      reason: null,
+      refundPolicy: (cancelled) => cancellationRefund(cancelled, tenant, now),
+    }),
+  );
+  return { booking: toBookingDto(booking), refundedCredits: refunded };
 }
 
 export async function cancelBookingAsAdmin(

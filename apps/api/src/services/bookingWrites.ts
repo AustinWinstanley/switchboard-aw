@@ -163,7 +163,7 @@ export async function cancelBooking(tx: Tx, input: Cancellation) {
     },
   });
   if (count === 0) {
-    throw conflict('BOOKING_ALREADY_CANCELLED', 'This booking has already been cancelled');
+    throw alreadyCancelledError();
   }
 
   const booking = await tx.booking.findUniqueOrThrow({
@@ -223,6 +223,10 @@ function conflictError(resource: Resource, tenant: Tenant, existing: Booking): A
       conflictEnd: existing.endTime.toISOString(),
     },
   );
+}
+
+export function alreadyCancelledError(): AppError {
+  return conflict('BOOKING_ALREADY_CANCELLED', 'This booking has already been cancelled');
 }
 
 /** The public API treats inactive resources and members as if they did not exist. */

@@ -8,6 +8,8 @@ import {
 import type {
   BookingDto,
   BookingListResponse,
+  CancelBookingResponse,
+  CancellationQuote,
   CreateBookingInput,
   UpdateBookingInput,
 } from '@switchboard/shared';
@@ -73,6 +75,24 @@ export function useUpdateBooking() {
       queryClient.setQueryData(queryKeys.bookings.detail(booking.id), booking);
       refreshBookingData(queryClient);
     },
+  });
+}
+
+export function useCancellationQuote(bookingId: string) {
+  return useQuery({
+    queryKey: queryKeys.cancellationQuote(bookingId),
+    queryFn: () => api.get<CancellationQuote>(`/bookings/${bookingId}/cancellation`),
+    // The refund depends on the time, so never show an earlier answer.
+    gcTime: 0,
+  });
+}
+
+export function useCancelBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post<CancelBookingResponse>(`/bookings/${id}/cancel`),
+    // Also on failure: it may have started, or an admin may have cancelled it first.
+    onSettled: () => refreshBookingData(queryClient),
   });
 }
 

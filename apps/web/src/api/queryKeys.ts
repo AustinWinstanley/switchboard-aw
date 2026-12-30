@@ -53,6 +53,8 @@ export const queryKeys = {
     admin: (params: AdminBookingsParams) => ['bookings', 'admin', params] as const,
     detail: (id: string) => ['bookings', 'detail', id] as const,
   },
+  // Not under `bookings`: refreshing it after a cancellation would only fail.
+  cancellationQuote: (bookingId: string) => ['cancellation-quote', bookingId] as const,
   members: {
     all: ['members'] as const,
     list: (params: MemberListParams) => ['members', 'list', params] as const,

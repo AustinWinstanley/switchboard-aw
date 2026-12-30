@@ -1,8 +1,18 @@
 import clsx from 'clsx';
 import { useState, type SubmitEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { formatCredits, updateBookingSchema, type BookingDto } from '@switchboard/shared';
-import { useMyBookings, useUpdateBooking } from '../../api/bookings';
+import {
+  formatCredits,
+  updateBookingSchema,
+  type BookingDto,
+  type CancellationQuote,
+} from '@switchboard/shared';
+import {
+  useCancelBooking,
+  useCancellationQuote,
+  useMyBookings,
+  useUpdateBooking,
+} from '../../api/bookings';
 import { errorMessage } from '../../api/client';
 import type { BookingWhen } from '../../api/queryKeys';
 import { useResources } from '../../api/resources';
@@ -10,6 +20,7 @@ import { useSession } from '../../auth/AuthContext';
 import { Alert, QueryError } from '../../components/Alert';
 import { BookingStatusBadge } from '../../components/Badge';
 import { Button, buttonClasses } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { EmptyState } from '../../components/EmptyState';
 import { TextAreaField, TextField } from '../../components/FormField';
 import { Modal, ModalActions } from '../../components/Modal';
@@ -34,6 +45,7 @@ export function MyBookingsPage() {
   const { tenant } = useSession();
   const [searchParams, setSearchParams] = useSearchParams();
   const [editing, setEditing] = useState<BookingDto | null>(null);
+  const [cancelling, setCancelling] = useState<BookingDto | null>(null);
 
   const whenParam = searchParams.get('when');
   const when: BookingWhen = whenParam === 'past' || whenParam === 'all' ? whenParam : 'upcoming';
@@ -108,10 +120,15 @@ export function MyBookingsPage() {
                   <Td>
                     <BookingStatusBadge status={booking.status} />
                   </Td>
-                  <Td align="right">
+                  <Td align="right" className="whitespace-nowrap">
                     {booking.status === 'confirmed' && (
                       <Button variant="ghost" size="sm" onClick={() => setEditing(booking)}>
                         Edit
+                      </Button>
+                    )}
+                    {booking.status === 'confirmed' && !hasStarted(booking) && (
+                      <Button variant="ghost" size="sm" onClick={() => setCancelling(booking)}>
+                        Cancel
                       </Button>
                     )}
                   </Td>
@@ -129,8 +146,68 @@ export function MyBookingsPage() {
       )}
 
       {editing && <EditBookingModal booking={editing} onClose={() => setEditing(null)} />}
+      {cancelling && (
+        <CancelBookingDialog booking={cancelling} onClose={() => setCancelling(null)} />
+      )}
     </>
   );
+}
+
+function hasStarted(booking: BookingDto): boolean {
+  return new Date(booking.startTime).getTime() <= Date.now();
+}
+
+function CancelBookingDialog({ booking, onClose }: { booking: BookingDto; onClose: () => void }) {
+  const { tenant } = useSession();
+  const toast = useToast();
+  const quote = useCancellationQuote(booking.id);
+  const cancelBooking = useCancelBooking();
+
+  function handleConfirm() {
+    cancelBooking.mutate(booking.id, {
+      onSuccess: ({ refundedCredits }) => {
+        toast.success(
+          refundedCredits > 0
+            ? `Booking cancelled. ${formatCredits(refundedCredits)} returned to your balance.`
+            : 'Booking cancelled',
+        );
+        onClose();
+      },
+    });
+  }
+
+  const error = cancelBooking.error ?? quote.error;
+  const day = formatLocalDate(localDateOf(booking.startTime, tenant.timezone), 'EEE, MMM d, yyyy');
+  const time = formatTimeRange(booking.startTime, booking.endTime, tenant.timezone);
+  return (
+    <ConfirmDialog
+      title="Cancel this booking?"
+      confirmLabel="Cancel booking"
+      cancelLabel="Keep booking"
+      loading={cancelBooking.isPending}
+      // Nobody should confirm before seeing what they get back.
+      confirmDisabled={!quote.isSuccess}
+      error={error ? errorMessage(error) : null}
+      onConfirm={handleConfirm}
+      onCancel={onClose}
+    >
+      <p>
+        {booking.resourceName}, {day}, {time}. This cannot be undone.
+      </p>
+      {quote.isPending && <p className="mt-2">Checking your refund…</p>}
+      {quote.isSuccess && <p className="mt-2">{describeRefund(quote.data)}</p>}
+    </ConfirmDialog>
+  );
+}
+
+function describeRefund({ refundCredits, creditCost, windowHours }: CancellationQuote): string {
+  if (creditCost === 0) return 'This booking was free, so there is nothing to refund.';
+  const cost = formatCredits(creditCost);
+  if (refundCredits === creditCost) return `You will get the full ${cost} back.`;
+  const late = `It starts in less than ${windowHours} hours`;
+  return refundCredits === 0
+    ? `${late}, so you will not get any credits back.`
+    : `${late}, so you will get ${refundCredits} of the ${cost} back.`;
 }
 
 function EditBookingModal({ booking, onClose }: { booking: BookingDto; onClose: () => void }) {
@@ -167,8 +244,7 @@ function EditBookingModal({ booking, onClose }: { booking: BookingDto; onClose: 
     <Modal title="Edit booking" onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <p className="text-sm text-slate-500">
-          {booking.resourceName}. To change the time, ask an admin to cancel this booking and book
-          again.
+          {booking.resourceName}. To change the time, cancel this booking and book again.
         </p>
         {updateBooking.isError && <Alert>{errorMessage(updateBooking.error)}</Alert>}
         <TextField label="Title" optional data-autofocus maxLength={140} {...form.field('title')} />

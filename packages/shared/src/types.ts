@@ -92,6 +92,19 @@ export interface BookingDto {
   cancelledAt: IsoDateTime | null;
 }
 
+/** What a member would get back by cancelling their booking now. */
+export interface CancellationQuote {
+  refundCredits: number;
+  creditCost: number;
+  /** Notice needed for a full refund. */
+  windowHours: number;
+}
+
+export interface CancelBookingResponse {
+  booking: BookingDto;
+  refundedCredits: number;
+}
+
 export interface BookingListResponse {
   items: BookingDto[];
   total: number;
