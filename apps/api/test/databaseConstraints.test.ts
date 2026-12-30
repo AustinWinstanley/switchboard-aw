@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Prisma, type Member, type Resource, type Tenant } from '@prisma/client';
+import type { Member, Prisma, Resource, Tenant } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
