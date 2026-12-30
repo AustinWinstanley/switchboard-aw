@@ -69,11 +69,12 @@ export async function getResourceCalendar(
   const rangeEnd = endOfLocalDay(weekEnd, tenant.timezone);
 
   const all = await loadBookingsForResource(resource.id);
-  const inRange = all.filter(
+  // A booking that runs past midnight belongs to the day, and so the week, it starts on.
+  const startingThisWeek = all.filter(
     (booking) =>
       booking.status === 'confirmed' &&
-      booking.startTime < rangeEnd &&
-      booking.endTime > rangeStart,
+      booking.startTime >= rangeStart &&
+      booking.startTime < rangeEnd,
   );
 
   const days: CalendarDay[] = [];
@@ -81,11 +82,9 @@ export async function getResourceCalendar(
     days.push({ date: addDaysToLocalDate(weekStart, offset), bookings: [] });
   }
 
-  for (const booking of inRange) {
+  for (const booking of startingThisWeek) {
     const date = toLocalDate(booking.startTime, tenant.timezone);
-    // Bookings that began before Monday but run into the week sit on the first day.
-    const day =
-      days.find((entry) => entry.date === date) ?? (date < weekStart ? days[0] : undefined);
+    const day = days.find((entry) => entry.date === date);
     if (!day) continue;
 
     const entry: CalendarBooking = {
