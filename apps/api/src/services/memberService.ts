@@ -1,4 +1,4 @@
-import type { Member, Prisma } from '@prisma/client';
+import { Prisma, type Member } from '@prisma/client';
 import {
   ROLE_RANK,
   type CreateMemberInput,
@@ -14,6 +14,7 @@ import { sendMail } from '../mail/mailer';
 import { welcomeEmail } from '../mail/templates';
 import type { AuthContext } from '../plugins/auth';
 import { toBookingDto, toMemberDto } from '../serializers';
+import { applyCredits } from './creditLedger';
 import { getLedgerForMember } from './creditService';
 import { assertAnotherActiveOwner, lockWorkspaceOwnership } from './ownerGuard';
 
@@ -88,37 +89,44 @@ export async function createMember(
     throw httpErrors.forbidden('You cannot create a member with a higher role than your own');
   }
 
+  const emailTaken = () => httpErrors.conflict('A member with that email already exists');
   const existing = await prisma.member.findUnique({ where: { email: input.email } });
-  if (existing) {
-    throw httpErrors.conflict('A member with that email already exists');
-  }
+  if (existing) throw emailTaken();
 
   const passwordHash = await hashPassword(input.password);
-  const member = await prisma.member.create({
-    data: {
-      tenantId: actor.tenantId,
-      email: input.email,
-      name: input.name,
-      role: input.role,
-      passwordHash,
-      phone: input.phone ?? null,
-      company: input.company ?? null,
-      creditBalance: input.initialCredits,
-    },
-  });
+  const member = await prisma.$transaction(async (tx) => {
+    const created = await tx.member
+      .create({
+        data: {
+          tenantId: actor.tenantId,
+          email: input.email,
+          name: input.name,
+          role: input.role,
+          passwordHash,
+          phone: input.phone ?? null,
+          company: input.company ?? null,
+          creditBalance: 0,
+        },
+      })
+      .catch((err: unknown) => {
+        // Another request took the email after the check above; it is the only unique field we set.
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          throw emailTaken();
+        }
+        throw err;
+      });
+    if (input.initialCredits === 0) return created;
 
-  if (input.initialCredits > 0) {
-    await prisma.creditLedger.create({
-      data: {
-        tenantId: actor.tenantId,
-        memberId: member.id,
-        amount: input.initialCredits,
-        type: 'purchase',
-        note: 'Starting balance',
-        createdById: actor.id,
-      },
+    const opening = await applyCredits(tx, {
+      tenantId: actor.tenantId,
+      memberId: created.id,
+      amount: input.initialCredits,
+      type: 'purchase',
+      note: 'Starting balance',
+      createdById: actor.id,
     });
-  }
+    return opening.member;
+  });
 
   try {
     const tenant = await prisma.tenant.findUnique({
