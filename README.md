@@ -88,7 +88,9 @@ Public API keys:
   must never overlap. Bookings start and end on the hour or half hour and cost
   `hourly credit cost x hours`, rounded up to a whole credit.
 - **Invoices.** After each month ends an invoice is generated per workspace: the platform
-  subscription plus one line per resource for the hours booked that month, plus tax.
+  subscription plus one line per resource for the hours booked that month, plus tax. Each line is
+  rounded to a cent (half up), the subtotal is the sum of the rounded lines, tax is the subtotal times
+  the tax rate rounded to a cent, and the total is subtotal plus tax.
 - **Email.** Booking confirmations and other notices go to Mailpit in development.
 - **Times.** The database stores UTC. Each workspace has a timezone and the UI always shows
   workspace-local time.
