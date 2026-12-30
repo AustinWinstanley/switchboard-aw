@@ -29,6 +29,7 @@ enum LedgerType {
   booking
   refund
   adjustment
+  transfer
 }
 
 enum InvoiceStatus {
@@ -82,9 +83,10 @@ model Member {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id])
-  bookings      Booking[]
-  ledgerEntries CreditLedger[]
+  tenant              Tenant         @relation(fields: [tenantId], references: [id])
+  bookings            Booking[]
+  ledgerEntries       CreditLedger[]
+  counterpartyEntries CreditLedger[] @relation("LedgerCounterparty")
 
   @@index([tenantId])
   @@map("members")
@@ -148,19 +150,22 @@ model Booking {
 }
 
 model CreditLedger {
-  id          String     @id @default(cuid())
-  tenantId    String     @map("tenant_id")
-  memberId    String     @map("member_id")
-  amount      Int
-  type        LedgerType
-  bookingId   String?    @map("booking_id")
-  note        String?
-  createdById String?    @map("created_by_id")
-  createdAt   DateTime   @default(now()) @map("created_at")
+  id             String     @id @default(cuid())
+  tenantId       String     @map("tenant_id")
+  memberId       String     @map("member_id")
+  amount         Int
+  type           LedgerType
+  bookingId      String?    @map("booking_id")
+  /// The other member in a transfer.
+  counterpartyId String?    @map("counterparty_id")
+  note           String?
+  createdById    String?    @map("created_by_id")
+  createdAt      DateTime   @default(now()) @map("created_at")
 
-  tenant  Tenant   @relation(fields: [tenantId], references: [id])
-  member  Member   @relation(fields: [memberId], references: [id])
-  booking Booking? @relation(fields: [bookingId], references: [id])
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  member       Member   @relation(fields: [memberId], references: [id])
+  counterparty Member?  @relation("LedgerCounterparty", fields: [counterpartyId], references: [id], onDelete: Restrict)
+  booking      Booking? @relation(fields: [bookingId], references: [id])
 
   @@index([memberId, createdAt])
   @@map("credit_ledger")

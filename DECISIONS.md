@@ -26,7 +26,7 @@ Each change updates its own row in the same commit as the work.
 | SW-111 | deferred | Large schema and data migration that no other ticket depends on. |
 | SW-112 | deferred | Large; needs reliable background delivery and retries. |
 | SW-113 | planned | A customer complaint about the main workflow; measure first, then fix the cause. |
-| SW-114 | stretch | Admins have a workaround; needs the credit locking from UP-2. |
+| SW-114 | planned | Pooling credits takes an admin two manual adjustments. The transfer API is done; the web form is next. |
 | SW-115 | deferred | Breaks the rule that confirmed bookings never overlap; see [Pushback](#pushback). |
 | SW-116 | planned | A legal privacy request that must leave financial history unchanged. |
 | SW-117 | done | A runaway partner integration has already flooded the API once; a sliding window in Postgres holds each key to 60 a minute on every instance. |

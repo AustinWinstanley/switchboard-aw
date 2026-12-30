@@ -85,6 +85,8 @@ Public API keys:
   workspace always keeps at least one active owner.
 - **Credits.** Every change to a member's credits is a row in `credit_ledger`. `members.credit_balance`
   is the running total and is updated whenever a ledger row is written. It can never go below zero.
+- **Transfers.** Any member can send credits to another active member of their workspace. Each transfer
+  writes two `transfer` rows, one per member, each pointing to the other member by `counterparty_id`.
 - **Bookings.** A booking is `confirmed` or `cancelled`. Two confirmed bookings on the same resource
   must never overlap; the database also enforces this for bookings starting from November 2026.
   Bookings start and end on the hour or half hour and cost `hourly credit cost x hours`, rounded up
@@ -159,6 +161,7 @@ workspace's timezone. Cancelled bookings are included.
 | PATCH  | `/api/members/:id`         | Admin                                              |
 | POST   | `/api/members/:id/credits` | Admin. `{ amount, type, note? }`                   |
 | GET    | `/api/credits`             | Own balance and ledger                             |
+| POST   | `/api/credits/transfer`    | `{ email, amount, note? }`, same workspace         |
 | GET    | `/api/invoices`            | Admin                                              |
 | GET    | `/api/invoices/:id`        | Admin                                              |
 | POST   | `/api/invoices/generate`   | Admin. `{ month: "YYYY-MM" }`                      |
