@@ -13,7 +13,7 @@ import {
   resetDatabase,
 } from './helpers';
 
-describe('booking length in the web app', () => {
+describe('booking rules in the web app', () => {
   let app: FastifyInstance;
   let tenant: Tenant;
   let member: Member;
@@ -70,5 +70,19 @@ describe('booking length in the web app', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error).toEqual({ code: 'VALIDATION_ERROR', message });
+  });
+
+  it('lets admins, but not members, record a booking in the past', async () => {
+    const admin = await createMember(tenant, 'admin');
+    const bookYesterday = (as: Member) =>
+      request(app.server)
+        .post('/api/bookings')
+        .set(authHeader(as))
+        .send({ resourceId: room.id, startTime: nyTime(-1, 8), endTime: nyTime(-1, 9) });
+
+    const refused = await bookYesterday(member);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toBe('Bookings must start in the future');
+    expect((await bookYesterday(admin)).status).toBe(201);
   });
 });

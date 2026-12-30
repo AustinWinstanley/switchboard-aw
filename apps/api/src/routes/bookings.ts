@@ -74,10 +74,6 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
   app.post('/bookings', async (request, reply) => {
     const input = createBookingSchema.parse(request.body);
 
-    if (request.user.role === 'member' && Date.parse(input.startTime) <= Date.now()) {
-      throw validationError('Bookings must start in the future');
-    }
-
     const booking = await createBooking(request.user, input);
     return reply.code(201).send(booking);
   });

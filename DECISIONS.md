@@ -75,8 +75,7 @@ Found outside the backlog.
 3. **Public API times are converted to UTC on input (SW-104).** Values without an offset are workspace-local; `Z` or an explicit offset is honoured. We keep timestamp columns rather than `BIGINT` epoch: storage was already UTC, and the bug was in reading the input.
 4. **Deleted members (SW-116).** Remaining credits are frozen. Text typed by people is cleared, because it can contain personal data: booking titles, notes and cancellation reasons, notes on credit changes, and the other member's copy of a transfer note. Amounts, dates and types stay. Nobody can delete themselves, and a deletion is refused until the workspace's contact email no longer belongs to the member, because invoices are sent there.
 5. **Rate limits are counted in Postgres, not Redis (SW-117).** Counts are shared across API instances without adding a service.
-
-**Pending review:** should the public API also enforce opening hours and the workspace's maximum booking length? Recommended, but it may break existing partners.
+6. **The public API follows the web app's booking rules (SW-104).** It ignored opening hours and the workspace's maximum length, and had its own 12-hour limit.
 
 ## Pushback
 
