@@ -53,6 +53,17 @@ export function useUpdateMember(id: string) {
   });
 }
 
+export function useDeleteMember(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.delete(`/members/${id}`),
+    onSuccess: () => {
+      // The name can be on any page that has been loaded, so refresh everything.
+      void queryClient.invalidateQueries();
+    },
+  });
+}
+
 export function useGrantCredits(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
