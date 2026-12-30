@@ -28,7 +28,7 @@ function splitFieldProps<P extends FieldProps>(props: P) {
   return [{ label, error, hint, optional, className, id }, control] as const;
 }
 
-function Field({
+export function Field({
   label,
   error,
   hint,

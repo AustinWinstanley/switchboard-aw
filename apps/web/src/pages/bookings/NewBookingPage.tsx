@@ -8,7 +8,7 @@ import {
 } from '@switchboard/shared';
 import { useCreateBooking } from '../../api/bookings';
 import { errorMessage, isApiError } from '../../api/client';
-import { useMembers } from '../../api/members';
+import { useMember } from '../../api/members';
 import { useResources } from '../../api/resources';
 import { useTenantSettings } from '../../api/tenant';
 import { useSession } from '../../auth/AuthContext';
@@ -21,6 +21,7 @@ import {
   TextField,
   type SelectOption,
 } from '../../components/FormField';
+import { MemberPicker } from '../../components/MemberPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { PageLoader } from '../../components/Spinner';
 import { useToast } from '../../components/Toast';
@@ -67,7 +68,7 @@ export function NewBookingPage() {
 
   const resources = useResources();
   const settings = useTenantSettings();
-  const members = useMembers(isAdmin);
+  const bookedFor = useMember(memberId || null);
   const createBooking = useCreateBooking();
 
   const resource = resources.data?.find((item) => item.id === resourceId && item.isActive) ?? null;
@@ -88,8 +89,9 @@ export function NewBookingPage() {
     return { start, end: start + duration * 60_000 };
   }, [date, startTime, duration, timezone]);
 
-  const bookedFor = memberId ? members.data?.find((member) => member.id === memberId) : undefined;
-  const balance = bookedFor ? bookedFor.creditBalance : user.creditBalance;
+  // Null until the chosen member has loaded: never show the admin's own balance as theirs.
+  const balance = memberId ? (bookedFor.data?.creditBalance ?? null) : user.creditBalance;
+  const bookedForName = memberId ? (bookedFor.data?.name ?? 'Member') : null;
   const cost = resource ? creditsForBooking(resource.hourlyCreditCost, duration) : null;
 
   function validate(): FieldErrors {
@@ -150,9 +152,6 @@ export function NewBookingPage() {
   const resourceOptions = resources.data
     .filter((item) => item.isActive)
     .map((item) => ({ value: item.id, label: item.name }));
-  const memberOptions = (members.data ?? [])
-    .filter((member) => member.isActive && member.id !== user.id)
-    .map((member) => ({ value: member.id, label: `${member.name} (${member.email})` }));
 
   return (
     <>
@@ -167,12 +166,15 @@ export function NewBookingPage() {
             {createBooking.isError && <SubmitError error={createBooking.error} />}
 
             {isAdmin && (
-              <SelectField
+              <MemberPicker
                 label="Book for member"
-                options={memberOptions}
                 emptyLabel={`Myself (${user.name})`}
                 hint="Credits are charged to the member you book for."
-                {...form.field('memberId')}
+                activeOnly
+                value={memberId}
+                onChange={(id) =>
+                  form.field('memberId').onChange({ target: { value: id === user.id ? '' : id } })
+                }
               />
             )}
 
@@ -252,15 +254,15 @@ export function NewBookingPage() {
             />
             <SummaryRow label="Credit cost" text={cost === null ? '—' : formatCredits(cost)} />
             <SummaryRow
-              label={bookedFor ? `${bookedFor.name}'s balance` : 'Your balance'}
-              text={formatCredits(balance)}
+              label={bookedForName ? `${bookedForName}'s balance` : 'Your balance'}
+              text={balance === null ? '—' : formatCredits(balance)}
             />
           </dl>
 
-          {cost !== null && cost > balance && (
+          {cost !== null && balance !== null && cost > balance && (
             <Alert tone="warning" title="Not enough credits" className="mt-4">
               This booking costs {formatCredits(cost)} but{' '}
-              {bookedFor ? `${bookedFor.name} has` : 'you have'} only {formatCredits(balance)}.
+              {bookedForName ? `${bookedForName} has` : 'you have'} only {formatCredits(balance)}.
             </Alert>
           )}
         </Card>

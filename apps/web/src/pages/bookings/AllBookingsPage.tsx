@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BOOKING_STATUSES, type BookingDto, type BookingSource } from '@switchboard/shared';
 import { useAdminBookings } from '../../api/bookings';
-import { useMembers } from '../../api/members';
 import { useResources } from '../../api/resources';
 import { useSession } from '../../auth/AuthContext';
 import { Alert, QueryError } from '../../components/Alert';
@@ -11,6 +10,7 @@ import { BookingStatusBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { SelectField, TextField } from '../../components/FormField';
+import { MemberPicker } from '../../components/MemberPicker';
 import { Modal } from '../../components/Modal';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
@@ -60,7 +60,6 @@ export function AllBookingsPage() {
   const emptyRange = from !== '' && to !== '' && to < from;
 
   const resources = useResources({ includeInactive: true });
-  const members = useMembers();
   const bookings = useAdminBookings(
     {
       // Whole tenant-local days: midnight starting From up to midnight ending To.
@@ -93,10 +92,6 @@ export function AllBookingsPage() {
   const resourceOptions = (resources.data ?? []).map((resource) => ({
     value: resource.id,
     label: resource.isActive ? resource.name : `${resource.name} (inactive)`,
-  }));
-  const memberOptions = (members.data ?? []).map((member) => ({
-    value: member.id,
-    label: member.name,
   }));
 
   return (
@@ -133,12 +128,11 @@ export function AllBookingsPage() {
           value={resourceId}
           onChange={(event) => setFilter('resourceId', event.target.value)}
         />
-        <SelectField
+        <MemberPicker
           label="Member"
-          options={memberOptions}
           emptyLabel="All members"
           value={memberId}
-          onChange={(event) => setFilter('memberId', event.target.value)}
+          onChange={(id) => setFilter('memberId', id)}
         />
         <SelectField
           label="Status"
