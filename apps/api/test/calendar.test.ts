@@ -62,6 +62,32 @@ describe('weekly calendar', () => {
     );
   }
 
+  it('lists the week’s confirmed bookings in order with the member’s name', async () => {
+    const later = await bookingAt('2027-07-07T12:00:00Z', '2027-07-07T13:00:00Z');
+    const earlier = await bookingAt('2027-07-07T09:00:00Z', '2027-07-07T10:00:00Z');
+    const cancelled = await bookingAt('2027-07-07T10:00:00Z', '2027-07-07T11:00:00Z');
+    await prisma.booking.update({ where: { id: cancelled }, data: { status: 'cancelled' } });
+
+    const response = await request(app.server)
+      .get(`/api/resources/${desk.id}/calendar`)
+      .query({ weekStart: '2027-07-05' })
+      .set(authHeader(member));
+
+    const [wednesday] = (response.body as CalendarResponse).days.slice(2);
+    expect(wednesday.bookings.map(({ id }) => id)).toEqual([earlier, later]);
+    expect(wednesday.bookings[0]).toEqual({
+      id: earlier,
+      memberId: member.id,
+      memberName: member.name,
+      title: null,
+      startTime: '2027-07-07T09:00:00.000Z',
+      endTime: '2027-07-07T10:00:00.000Z',
+      attendeeCount: 1,
+      status: 'confirmed',
+      isMine: true,
+    });
+  });
+
   it('shows an 11:30pm summer booking on the day it starts', async () => {
     const id = await bookingAt('2027-07-07T22:30:00Z', '2027-07-07T23:30:00Z');
 

@@ -31,17 +31,19 @@ export async function listResources(
   const resources = await prisma.resource.findMany({ where, orderBy: { name: 'asc' } });
   resources.sort((a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || a.name.localeCompare(b.name));
 
-  const items: ResourceListItem[] = [];
-  for (const resource of resources) {
-    const usage = await getResourceUsage(resource, tenant);
-    items.push({
+  const usageById = await getResourceUsage(
+    resources.map((resource) => resource.id),
+    tenant,
+  );
+  return resources.map((resource) => {
+    const usage = usageById.get(resource.id);
+    return {
       ...toResourceDto(resource),
-      upcomingBookings: usage.upcomingBookings,
-      nextBookingAt: usage.nextBookingAt ? usage.nextBookingAt.toISOString() : null,
-      bookedHoursThisWeek: usage.bookedHoursThisWeek,
-    });
-  }
-  return items;
+      upcomingBookings: usage?.upcomingBookings ?? 0,
+      nextBookingAt: usage?.nextBookingAt?.toISOString() ?? null,
+      bookedHoursThisWeek: usage?.bookedHoursThisWeek ?? 0,
+    };
+  });
 }
 
 export async function getResource(actor: AuthContext, resourceId: string): Promise<ResourceDto> {

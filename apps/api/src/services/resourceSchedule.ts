@@ -1,4 +1,4 @@
-import type { Booking, Resource, Tenant } from '@prisma/client';
+import type { Prisma, Tenant } from '@prisma/client';
 import {
   SLOT_MINUTES,
   hasRole,
@@ -25,29 +25,16 @@ import type { AuthContext } from '../plugins/auth';
 import { toResourceDto } from '../serializers';
 import { loadResource, loadTenant } from './lookups';
 
-interface ResourceBooking extends Booking {
-  memberName: string;
-}
-
-/**
- * Every booking ever made on a resource, oldest first, with the member's
- * display name attached. Shared by the calendar and availability views.
- */
-async function loadBookingsForResource(resourceId: string): Promise<ResourceBooking[]> {
-  const bookings = await prisma.booking.findMany({
-    where: { resourceId },
+/** Confirmed bookings on a resource that match `times`, oldest first, with the member's name. */
+function findConfirmedBookings(
+  resourceId: string,
+  times: Pick<Prisma.BookingWhereInput, 'startTime' | 'endTime'>,
+) {
+  return prisma.booking.findMany({
+    where: { resourceId, status: 'confirmed', ...times },
     orderBy: { startTime: 'asc' },
+    include: { member: { select: { name: true } } },
   });
-
-  const result: ResourceBooking[] = [];
-  for (const booking of bookings) {
-    const member = await prisma.member.findUnique({
-      where: { id: booking.memberId },
-      select: { name: true },
-    });
-    result.push({ ...booking, memberName: member?.name ?? 'Former member' });
-  }
-  return result;
 }
 
 export async function getResourceCalendar(
@@ -68,14 +55,10 @@ export async function getResourceCalendar(
   const rangeStart = startOfLocalDay(weekStart, tenant.timezone);
   const rangeEnd = endOfLocalDay(weekEnd, tenant.timezone);
 
-  const all = await loadBookingsForResource(resource.id);
   // A booking that runs past midnight belongs to the day, and so the week, it starts on.
-  const startingThisWeek = all.filter(
-    (booking) =>
-      booking.status === 'confirmed' &&
-      booking.startTime >= rangeStart &&
-      booking.startTime < rangeEnd,
-  );
+  const startingThisWeek = await findConfirmedBookings(resource.id, {
+    startTime: { gte: rangeStart, lt: rangeEnd },
+  });
 
   const days: CalendarDay[] = [];
   for (let offset = 0; offset < 7; offset += 1) {
@@ -90,7 +73,7 @@ export async function getResourceCalendar(
     const entry: CalendarBooking = {
       id: booking.id,
       memberId: booking.memberId,
-      memberName: booking.memberName,
+      memberName: booking.member.name,
       title: booking.title,
       startTime: booking.startTime.toISOString(),
       endTime: booking.endTime.toISOString(),
@@ -126,11 +109,11 @@ export async function getResourceAvailability(
   const opensAt = localTimeToUtc(date, resource.availableFrom, 0, tenant.timezone);
   const closesAt = localTimeToUtc(date, resource.availableUntil, 0, tenant.timezone);
 
-  const all = await loadBookingsForResource(resource.id);
-  const dayBookings = all.filter(
-    (booking) =>
-      booking.status === 'confirmed' && booking.startTime < closesAt && booking.endTime > opensAt,
-  );
+  // Unlike the calendar, this includes bookings that began the day before.
+  const dayBookings = await findConfirmedBookings(resource.id, {
+    startTime: { lt: closesAt },
+    endTime: { gt: opensAt },
+  });
 
   const showNames = hasRole(actor.role, 'admin');
   const now = Date.now();
@@ -152,7 +135,7 @@ export async function getResourceAvailability(
       available: !taken && slotStart.getTime() >= now,
       bookedBy: taken
         ? showNames || taken.memberId === actor.id
-          ? taken.memberName
+          ? taken.member.name
           : 'Booked'
         : null,
     });
@@ -174,40 +157,46 @@ export interface ResourceUsage {
   bookedHoursThisWeek: number;
 }
 
-export async function getResourceUsage(resource: Resource, tenant: Tenant): Promise<ResourceUsage> {
+/** Usage of several resources at once, by resource id. */
+export async function getResourceUsage(
+  resourceIds: string[],
+  tenant: Tenant,
+): Promise<Map<string, ResourceUsage>> {
   const now = new Date();
   const weekStart = startOfLocalWeek(toLocalDate(now, tenant.timezone));
   const weekStartsAt = startOfLocalDay(weekStart, tenant.timezone);
   const weekEndsAt = startOfLocalDay(addDaysToLocalDate(weekStart, 7), tenant.timezone);
+  const confirmed = { resourceId: { in: resourceIds }, status: 'confirmed' } as const;
 
-  const upcomingBookings = await prisma.booking.count({
-    where: { resourceId: resource.id, status: 'confirmed', startTime: { gte: now } },
-  });
-  const next = await prisma.booking.findFirst({
-    where: { resourceId: resource.id, status: 'confirmed', startTime: { gte: now } },
-    orderBy: { startTime: 'asc' },
-    select: { startTime: true },
-  });
-  const thisWeek = await prisma.booking.findMany({
-    where: {
-      resourceId: resource.id,
-      status: 'confirmed',
-      startTime: { lt: weekEndsAt },
-      endTime: { gt: weekStartsAt },
-    },
-    select: { startTime: true, endTime: true },
-  });
+  const [upcoming, thisWeek] = await Promise.all([
+    prisma.booking.groupBy({
+      by: ['resourceId'],
+      where: { ...confirmed, startTime: { gte: now } },
+      _count: true,
+      _min: { startTime: true },
+    }),
+    prisma.booking.findMany({
+      where: { ...confirmed, startTime: { lt: weekEndsAt }, endTime: { gt: weekStartsAt } },
+      select: { resourceId: true, startTime: true, endTime: true },
+    }),
+  ]);
 
-  let bookedMs = 0;
-  for (const booking of thisWeek) {
-    const from = Math.max(booking.startTime.getTime(), weekStartsAt.getTime());
-    const until = Math.min(booking.endTime.getTime(), weekEndsAt.getTime());
-    bookedMs += Math.max(0, until - from);
+  const upcomingById = new Map(upcoming.map((row) => [row.resourceId, row]));
+  const bookedMs = new Map<string, number>();
+  for (const { resourceId, startTime, endTime } of thisWeek) {
+    const from = Math.max(startTime.getTime(), weekStartsAt.getTime());
+    const until = Math.min(endTime.getTime(), weekEndsAt.getTime());
+    bookedMs.set(resourceId, (bookedMs.get(resourceId) ?? 0) + until - from);
   }
 
-  return {
-    upcomingBookings,
-    nextBookingAt: next?.startTime ?? null,
-    bookedHoursThisWeek: Math.round((bookedMs / HOUR_MS) * 10) / 10,
-  };
+  return new Map(
+    resourceIds.map((id) => [
+      id,
+      {
+        upcomingBookings: upcomingById.get(id)?._count ?? 0,
+        nextBookingAt: upcomingById.get(id)?._min.startTime ?? null,
+        bookedHoursThisWeek: Math.round(((bookedMs.get(id) ?? 0) / HOUR_MS) * 10) / 10,
+      },
+    ]),
+  );
 }

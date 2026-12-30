@@ -152,6 +152,7 @@ model Booking {
 
   @@index([tenantId, startTime])
   @@index([memberId, startTime])
+  @@index([resourceId, startTime, endTime])
   @@map("bookings")
 }
 
