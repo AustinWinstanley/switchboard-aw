@@ -3,12 +3,14 @@ import type { FastifyInstance } from 'fastify';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/db';
+import { generateApiKey } from '../src/lib/apiKeys';
 import {
   authHeader,
   createMember,
   createResource,
   createTenant,
   createTestApp,
+  creditTotals,
   nyTime,
   resetDatabase,
 } from './helpers';
@@ -64,6 +66,74 @@ describe('bookings', () => {
 
     const charge = await prisma.creditLedger.findFirst({ where: { bookingId: response.body.id } });
     expect(charge).toMatchObject({ amount: -6, type: 'booking', memberId: member.id });
+  });
+
+  it('records who booked and through which channel', async () => {
+    const admin = await createMember(tenant, 'admin');
+    const generated = generateApiKey();
+    await prisma.apiKey.create({
+      data: {
+        tenantId: tenant.id,
+        name: 'Widget',
+        prefix: generated.prefix,
+        keyHash: generated.keyHash,
+      },
+    });
+
+    const web = await book(member);
+    const onBehalf = await book(admin, {
+      memberId: member.id,
+      startTime: nyTime(3, 12),
+      endTime: nyTime(3, 13),
+    });
+    const api = await request(app.server)
+      .post('/public/v1/bookings')
+      .set('X-API-Key', generated.key)
+      .send({
+        resourceId: room.id,
+        memberEmail: member.email,
+        startTime: nyTime(3, 14),
+        endTime: nyTime(3, 15),
+      });
+
+    const origin = (id: string) =>
+      prisma.booking.findUniqueOrThrow({
+        where: { id },
+        select: {
+          memberId: true,
+          source: true,
+          createdById: true,
+          ledgerEntries: { select: { amount: true, createdById: true } },
+        },
+      });
+    expect(await origin(web.body.id)).toEqual({
+      memberId: member.id,
+      source: 'web',
+      createdById: member.id,
+      ledgerEntries: [{ amount: -6, createdById: member.id }],
+    });
+    expect(await origin(onBehalf.body.id)).toEqual({
+      memberId: member.id,
+      source: 'admin',
+      createdById: admin.id,
+      ledgerEntries: [{ amount: -4, createdById: admin.id }],
+    });
+    expect(await origin(api.body.id)).toEqual({
+      memberId: member.id,
+      source: 'api',
+      createdById: null,
+      ledgerEntries: [{ amount: -4, createdById: null }],
+    });
+  });
+
+  it('does not charge for a free resource', async () => {
+    const desk = await createResource(tenant, { hourlyCreditCost: 0 });
+
+    const response = await book(member, { resourceId: desk.id });
+
+    expect(response.status).toBe(201);
+    expect(await creditTotals(member.id)).toEqual({ balance: 20, ledger: 20 });
+    expect(await prisma.creditLedger.count({ where: { bookingId: response.body.id } })).toBe(0);
   });
 
   it('rejects a booking that overlaps an existing one', async () => {

@@ -39,7 +39,7 @@ Found outside the backlog.
 | ID | Status | Finding |
 | --- | --- | --- |
 | UP-1 | fixed | `GET /api/bookings/:id` leaked bookings to other members and workspaces; it now checks both. |
-| UP-2 | planned | Parallel requests can double-book a resource, overspend credits and refund twice. Credit adjustments are now safe; bookings and database constraints follow. |
+| UP-2 | planned | Parallel requests can double-book a resource, overspend credits and refund twice. Credits, bookings and cancellations now commit safely; database constraints follow. |
 | UP-3 | fixed | An admin could deactivate the last owner, and two owners could demote each other at the same time; only owners can change owners now, one change at a time. |
 | UP-4 | done | There was no plan or decision log; added PLAN.md and this file. |
 | UP-5 | fixed | There was no CI; GitHub Actions now runs lint, formatting, type checks, API tests and e2e on every pull request. |
