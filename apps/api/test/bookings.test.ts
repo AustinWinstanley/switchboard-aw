@@ -74,4 +74,55 @@ describe('bookings', () => {
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('BOOKING_CONFLICT');
   });
+
+  describe('reading a single booking', () => {
+    let bookingId: string;
+
+    beforeEach(async () => {
+      const created = await book(member, { notes: 'Private notes' });
+      bookingId = created.body.id;
+    });
+
+    function read(as: Member, id = bookingId) {
+      return request(app.server).get(`/api/bookings/${id}`).set(authHeader(as));
+    }
+
+    it('returns a member their own booking', async () => {
+      const response = await read(member);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ id: bookingId, notes: 'Private notes' });
+    });
+
+    it.each(['admin', 'owner'] as const)(
+      'lets an %s read any booking in the workspace',
+      async (role) => {
+        const response = await read(await createMember(tenant, role));
+
+        expect(response.status).toBe(200);
+        expect(response.body.id).toBe(bookingId);
+      },
+    );
+
+    it("does not let a member read someone else's booking", async () => {
+      const response = await read(await createMember(tenant, 'member'));
+
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe('FORBIDDEN');
+      expect(JSON.stringify(response.body)).not.toContain('Private notes');
+    });
+
+    it.each(['member', 'admin', 'owner'] as const)(
+      'hides the booking from another workspace (%s), exactly like an unknown id',
+      async (role) => {
+        const outsider = await createMember(await createTenant(), role);
+        const response = await read(outsider);
+        const unknown = await read(outsider, 'no-such-booking');
+
+        expect(response.status).toBe(404);
+        expect(response.body.error.code).toBe('BOOKING_NOT_FOUND');
+        expect(response.body).toEqual(unknown.body);
+      },
+    );
+  });
 });
