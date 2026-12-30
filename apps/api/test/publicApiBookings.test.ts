@@ -99,7 +99,7 @@ describe('booking times in the public API', () => {
     // It is 1pm in London.
     const past = await book('2027-07-01T12:30:00', '2027-07-01T13:30:00');
     expect(past.status).toBe(400);
-    expect(past.body.message).toBe('Bookings cannot start in the past');
+    expect(past.body.message).toBe('Bookings must start in the future');
 
     const upcoming = await book('2027-07-01T13:30:00', '2027-07-01T14:30:00');
     expect(upcoming.status).toBe(201);
@@ -135,5 +135,59 @@ describe('booking times in the public API', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.message).toMatch(/^startTime 2027-03-28T01:30:00 does not exist/);
+  });
+
+  describe('follows the same rules as the web app', () => {
+    beforeEach(async () => {
+      await prisma.tenant.update({ where: { id: tenant.id }, data: { maxBookingHours: 4 } });
+      await prisma.resource.update({
+        where: { id: desk.id },
+        data: { name: 'Workbench', availableFrom: 9, availableUntil: 18 },
+      });
+    });
+
+    it('accepts bookings right up to the opening hours and the longest length', async () => {
+      expect((await book('2027-07-10T09:00:00', '2027-07-10T13:00:00')).status).toBe(201);
+      expect((await book('2027-07-10T14:00:00', '2027-07-10T18:00:00')).status).toBe(201);
+    });
+
+    it.each([
+      [
+        'longer than the workspace allows',
+        '2027-07-10T09:00:00',
+        '2027-07-10T13:30:00',
+        'Bookings cannot be longer than 4 hours',
+      ],
+      [
+        'before opening',
+        '2027-07-10T08:30:00',
+        '2027-07-10T10:00:00',
+        'Workbench can only be booked between 9am and 6pm',
+      ],
+      [
+        'after closing',
+        '2027-07-10T17:00:00',
+        '2027-07-10T18:30:00',
+        'Workbench can only be booked between 9am and 6pm',
+      ],
+      [
+        'overnight',
+        '2027-07-10T23:00:00',
+        '2027-07-11T01:00:00',
+        'Workbench cannot be booked overnight',
+      ],
+      [
+        'already started',
+        '2027-07-01T13:00:00',
+        '2027-07-01T14:00:00',
+        'Bookings must start in the future',
+      ],
+    ])('refuses one that is %s', async (_, start, end, message) => {
+      const response = await book(start, end);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ statusCode: 400, error: 'Bad Request', message });
+      expect(await prisma.booking.count()).toBe(0);
+    });
   });
 });

@@ -1,12 +1,10 @@
 import type { Resource, Tenant } from '@prisma/client';
 import { MIN_BOOKING_MINUTES, SLOT_MINUTES } from '@switchboard/shared';
-import { addMinutes, differenceInMinutes, isBefore } from 'date-fns';
+import { differenceInMinutes, isBefore } from 'date-fns';
 import { validationError } from '../errors';
 import { MINUTE_MS, localHourOfDay, toLocalDate } from '../lib/time';
 
-const PAST_GRACE_MINUTES = 5;
-
-export function isOnSlotBoundary(instant: Date): boolean {
+function isOnSlotBoundary(instant: Date): boolean {
   return instant.getTime() % (SLOT_MINUTES * MINUTE_MS) === 0;
 }
 
@@ -41,13 +39,14 @@ function assertWithinOpenHours(resource: Resource, tenant: Tenant, start: Date, 
   }
 }
 
+/** The rules every booking follows, whether made in the web app or through the public API. */
 export function validateBookingWindow(
   start: Date,
   end: Date,
   tenant: Tenant,
   resource: Resource,
   options: { allowPast: boolean },
-): number {
+): void {
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     throw validationError('Start and end time must be valid dates');
   }
@@ -66,15 +65,11 @@ export function validateBookingWindow(
     throw validationError('Bookings must start and end on the hour or half hour');
   }
 
-  if (!options.allowPast) {
-    const earliest = addMinutes(new Date(), -PAST_GRACE_MINUTES);
-    if (isBefore(start, earliest)) {
-      throw validationError('Bookings cannot start in the past');
-    }
+  if (!options.allowPast && start.getTime() <= Date.now()) {
+    throw validationError('Bookings must start in the future');
   }
 
   assertWithinOpenHours(resource, tenant, start, end);
-  return minutes;
 }
 
 /** Check this under the resource lock, so that the capacity cannot change before the booking is saved. */

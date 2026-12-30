@@ -1,6 +1,5 @@
 import type { Booking, Prisma } from '@prisma/client';
 import {
-  MIN_BOOKING_MINUTES,
   hasRole,
   type BookingDto,
   type BookingListResponse,
@@ -12,12 +11,12 @@ import { prisma } from '../db';
 import { forbidden, notFound, validationError } from '../errors';
 import { parseApiTime } from '../lib/apiTime';
 import type { PageParams } from '../lib/pagination';
-import { HOUR_MS, MINUTE_MS } from '../lib/time';
+import { MINUTE_MS } from '../lib/time';
 import type { ApiClient } from '../plugins/apiKey';
 import type { AuthContext } from '../plugins/auth';
 import { toBookingDto } from '../serializers';
 import { notifyBookingCreated, sendCancellationNotice } from './bookingNotifications';
-import { assertFitsCapacity, isOnSlotBoundary, validateBookingWindow } from './bookingRules';
+import { assertFitsCapacity, validateBookingWindow } from './bookingRules';
 import {
   cancelBooking,
   fullRefund,
@@ -29,8 +28,6 @@ import {
   type NewBooking,
 } from './bookingWrites';
 import { loadResource, loadTenant } from './lookups';
-
-const API_MAX_BOOKING_HOURS = 12;
 
 export interface PublicBookingInput {
   resourceId: string;
@@ -153,23 +150,7 @@ export async function createBookingFromApi(
 
   const start = parseApiTime('startTime', input.startTime, tenant.timezone);
   const end = parseApiTime('endTime', input.endTime, tenant.timezone);
-  if (end.getTime() <= start.getTime()) {
-    throw validationError('endTime must be after startTime');
-  }
-
-  const minutes = (end.getTime() - start.getTime()) / MINUTE_MS;
-  if (minutes < MIN_BOOKING_MINUTES) {
-    throw validationError(`Bookings must be at least ${MIN_BOOKING_MINUTES} minutes long`);
-  }
-  if (end.getTime() - start.getTime() > API_MAX_BOOKING_HOURS * HOUR_MS) {
-    throw validationError(`Bookings cannot be longer than ${API_MAX_BOOKING_HOURS} hours`);
-  }
-  if (!isOnSlotBoundary(start) || !isOnSlotBoundary(end)) {
-    throw validationError('Bookings must start and end on the hour or half hour');
-  }
-  if (start.getTime() < Date.now()) {
-    throw validationError('Bookings cannot start in the past');
-  }
+  validateBookingWindow(start, end, tenant, resource, { allowPast: false });
 
   return bookAndNotify({
     tenant,

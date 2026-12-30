@@ -247,7 +247,8 @@ curl -X POST http://localhost:3000/public/v1/bookings \
   second. A local time that is skipped when they go forward is refused with a `400`.
 
 Times in the response are always UTC. The member is charged credits and emailed a confirmation exactly
-as if they had booked in the web app.
+as if they had booked in the web app. The same rules apply too, including the resource's
+opening hours and the workspace's maximum booking length; a booking that breaks one gets a `400`.
 
 #### Rate limit
 
