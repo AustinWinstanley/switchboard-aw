@@ -287,4 +287,4 @@ with the seed accounts above.
 GitHub Actions runs four checks on every pull request and on `main`: `lint` (ESLint and Prettier),
 `typecheck`, `test` (API tests) and `e2e` (Playwright against the full stack with seed data). If `e2e`
 fails, the run has a `playwright-report` artifact to download. Run `pnpm format:check` to check
-formatting locally.
+formatting locally. Only `lint` runs when a change touches nothing but Markdown or the Claude workflows.
