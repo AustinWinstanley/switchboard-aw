@@ -706,13 +706,11 @@ export async function cancelBookingAsAdmin(
 // Read
 // ---------------------------------------------------------------------------
 
-export async function getBooking(bookingId: string): Promise<BookingDto> {
-  const booking = await prisma.booking.findUnique({
-    where: { id: bookingId },
-    include: { resource: true, member: true },
-  });
-  if (!booking) {
-    throw notFound('BOOKING_NOT_FOUND', 'Booking not found');
+/** Members can read their own bookings; admins and owners any booking in their workspace. */
+export async function getBooking(actor: AuthContext, bookingId: string): Promise<BookingDto> {
+  const booking = await loadBookingForTenant(actor.tenantId, bookingId);
+  if (booking.memberId !== actor.id && !hasRole(actor.role, 'admin')) {
+    throw forbidden('You can only view your own bookings');
   }
   return toBookingDto(booking);
 }
