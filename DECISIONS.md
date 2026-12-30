@@ -68,6 +68,7 @@ Found outside the backlog.
 | UP-28 | fixed | When Postgres itself had no connections left, requests still got a 500; they now get the same 503 as UP-26. |
 | UP-29 | fixed | Member searches and refused emails put names and addresses in the server logs, where deleting a member (SW-116) cannot reach them; both are now redacted. |
 | UP-30 | fixed | Admins could still put text on a deleted member's past bookings, and an edit made during the deletion could bring erased text back. Both are now refused, as are edits to a booking that was just cancelled. |
+| UP-31 | fixed | Coding agents had no instructions in the repository, so easy mistakes had to be explained each time; added AGENTS.md, with a CLAUDE.md that points to it. |
 
 ## Product decisions
 
