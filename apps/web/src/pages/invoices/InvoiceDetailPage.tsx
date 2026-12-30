@@ -11,6 +11,7 @@ import { PageLoader } from '../../components/Spinner';
 import { Table, Td, Th } from '../../components/Table';
 import { useToast } from '../../components/Toast';
 import { formatDateRange, formatDay } from '../../lib/dates';
+import { InvoiceCorrection } from './InvoiceCorrection';
 
 export function InvoiceDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -125,8 +126,20 @@ export function InvoiceDetailPage() {
               {money(data.total)}
             </Td>
           </tr>
+          {data.correction && !data.correction.invoiceChanged && (
+            <tr className="text-slate-600">
+              <th scope="row" colSpan={3} className="px-4 pb-3 text-right font-normal">
+                Corrected total
+              </th>
+              <Td align="right" className="pb-3 pt-0">
+                {money(data.correction.corrected.total)}
+              </Td>
+            </tr>
+          )}
         </tfoot>
       </Table>
+
+      <InvoiceCorrection invoice={data} timezone={tenant.timezone} />
     </>
   );
 }
