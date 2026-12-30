@@ -1,5 +1,28 @@
 # Decisions
 
+## Summary
+
+### What we built
+
+11 of the 18 tickets are done; the other 7 are deferred, each with a reason. We also fixed the most serious problems found along the way: double-bookings, overspent credits, bookings readable by other members and workspaces, and a sign-in secret with a public default. Known risks that remain are marked in the tables below.
+
+### How we built it
+
+- **Plan first.** We read the docs and code, then agreed a prioritized plan. The project owner set the priorities and product rules.
+- **Parallel work.** Claude Code agents wrote the changes, each with its own worktree and test database. Only one changed `bookingService.ts`.
+- **Small steps.** Tests came first, and small pull requests were squash-merged.
+- **Checks.** The coordinating Claude session reviewed the agents' diffs. GitHub Actions had to pass: lint, types, API tests and e2e, or only lint for docs. An automated Claude review adds an extra, optional layer.
+
+### Why we decided what we did
+
+- **Correctness and data safety first,** because new features on top of wrong bookings, credits or invoices spread the damage. Bugs customers had noticed came next, then features.
+- **Fewer things, done well.** With limited time, we deferred work that was large, risky for core code, or that nothing else needed.
+- **Rules in the database where possible,** because application checks alone fail when requests arrive together.
+- **Financial history is kept, not rewritten.**
+- **We pushed back** when a request broke a core rule (SW-115).
+
+## Status key
+
 The live record of what we are doing and why. [PLAN.md](PLAN.md) has the order and the way of working.
 
 Each change updates its own row in the same commit as the work.
@@ -72,6 +95,7 @@ Found outside the backlog.
 | UP-33 | deferred | The automated Claude review of pull requests has no prompt written for this project. **Deferred:** the project owner chose to focus on the backlog, so it runs with its default prompt as an extra check; every pull request is still reviewed separately and has to pass CI. |
 | UP-34 | deferred | The time zone label on the calendar, New booking and All bookings pages always uses today's date, so summer weeks viewed in winter say EST instead of EDT. **Deferred:** only the label is wrong, not the times, and each page needs its own answer, because a list of bookings can cover both. |
 | UP-35 | deferred | The cancel-booking e2e test fails when the suite is run many times against one database, because its new booking lands on page 2 of My bookings. **Deferred:** CI always starts with a fresh database, and locally `make reset` clears it, so it cannot hide or cause a fault in the app. |
+| UP-36 | deferred | Late in the work, full local runs of the API tests sometimes had one failure, "Can't reach database server at localhost:5432", three times in all, in tests that send many requests at once. The cause is unknown; the connection to the local Postgres container is a suspect, but unproven. **Deferred:** it has only been seen on one development machine, also without the change being tested, and a rerun passes. Look into it if it appears in CI or on another machine. |
 
 ## Product decisions
 
