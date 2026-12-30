@@ -1,7 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import {
   BOOKING_STATUSES,
-  MIN_BOOKING_MINUTES,
   createBookingSchema,
   updateBookingSchema,
   type BookingStatus,
@@ -34,7 +33,6 @@ interface ListQuery {
   pageSize?: string;
 }
 
-const MAX_BOOKING_HOURS = 8;
 const WHEN_VALUES = ['upcoming', 'past', 'all'] as const;
 
 function parseStatus(value: string | undefined): BookingStatus | undefined {
@@ -76,19 +74,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
   app.post('/bookings', async (request, reply) => {
     const input = createBookingSchema.parse(request.body);
 
-    const start = new Date(input.startTime);
-    const end = new Date(input.endTime);
-    if (end <= start) {
-      throw validationError('End time must be after start time');
-    }
-    const minutes = (end.getTime() - start.getTime()) / 60000;
-    if (minutes < MIN_BOOKING_MINUTES) {
-      throw validationError(`Bookings must be at least ${MIN_BOOKING_MINUTES} minutes long`);
-    }
-    if (minutes > MAX_BOOKING_HOURS * 60) {
-      throw validationError(`Bookings cannot be longer than ${MAX_BOOKING_HOURS} hours`);
-    }
-    if (request.user.role === 'member' && start.getTime() <= Date.now()) {
+    if (request.user.role === 'member' && Date.parse(input.startTime) <= Date.now()) {
       throw validationError('Bookings must start in the future');
     }
     if (input.attendeeCount > 100) {

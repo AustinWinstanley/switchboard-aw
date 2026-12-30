@@ -50,7 +50,7 @@ Found outside the backlog.
 | UP-10 | fixed | Regenerating an invoice deleted before creating, with no transaction. It is now atomic and can never replace a paid invoice. |
 | UP-11 | deferred | Regenerating an issued invoice applies current rates, not the rates at the time. |
 | UP-12 | deferred | The monthly invoice job runs at 00:00 UTC on the 1st, which bills New York a month late. |
-| UP-13 | planned | The booking route hard-codes an 8-hour maximum, ignoring a higher workspace setting; with SW-104. |
+| UP-13 | fixed | The booking route had its own 8-hour maximum, ignoring a higher workspace setting; the workspace setting now decides. |
 | UP-14 | deferred | The documented `GET /api/bookings?resourceId=` filter is ignored. |
 | UP-15 | deferred | The README lists routes that do not exist. |
 | UP-16 | deferred | Several kinds of bad input return 500 instead of a 4xx error. |
