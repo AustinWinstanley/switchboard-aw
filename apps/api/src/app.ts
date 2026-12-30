@@ -1,8 +1,13 @@
 import cors from '@fastify/cors';
-import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import Fastify, {
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyServerOptions,
+} from 'fastify';
 import { config } from './config';
 import { errorHandler } from './errors';
 import { HttpError } from './lib/httpErrors';
+import { loggerOptions } from './lib/logging';
 import { registerApiKeyAuth } from './plugins/apiKey';
 import { registerAuth } from './plugins/auth';
 import { authRoutes } from './routes/auth';
@@ -17,20 +22,15 @@ import { publicApiRoutes } from './routes/publicApi';
 import { resourceRoutes } from './routes/resources';
 import { tenantRoutes } from './routes/tenant';
 
-function loggerOptions() {
+function defaultLogger(): FastifyServerOptions['logger'] {
   if (config.logLevel === 'silent') return false;
-  if (config.isProduction) return { level: config.logLevel };
-  return {
-    level: config.logLevel,
-    transport: {
-      target: 'pino-pretty',
-      options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname', singleLine: true },
-    },
-  };
+  return loggerOptions({ level: config.logLevel, pretty: !config.isProduction });
 }
 
-export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: loggerOptions() });
+export async function buildApp({
+  logger = defaultLogger(),
+}: Pick<FastifyServerOptions, 'logger'> = {}): Promise<FastifyInstance> {
+  const app = Fastify({ logger });
 
   await app.register(cors, { origin: config.corsOrigins });
 

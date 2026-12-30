@@ -100,6 +100,9 @@ Public API keys:
   differences. Draft and issued invoices are corrected directly, and the same table keeps their old
   figures; `invoice_changed` says which of the two happened. Nothing is charged, refunded or emailed.
 - **Email.** Booking confirmations and other notices go to Mailpit in development.
+- **Logs.** Request URLs are logged without the values that could be personal data, such as a member
+  search, and mail errors without the address. New query parameters are hidden until they are listed in
+  `apps/api/src/lib/logging.ts`.
 - **Times.** The database stores UTC. Each workspace has a timezone and the UI always shows
   workspace-local time.
 
