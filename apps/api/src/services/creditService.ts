@@ -6,6 +6,7 @@ import type {
   MemberDto,
 } from '@switchboard/shared';
 import { prisma } from '../db';
+import { memberDeleted } from '../errors';
 import { httpErrors } from '../lib/httpErrors';
 import { sendMail } from '../mail/mailer';
 import { creditsAddedEmail } from '../mail/templates';
@@ -85,6 +86,7 @@ export async function grantCredits(
     where: { id: memberId, tenantId: actor.tenantId },
   });
   if (!member) throw httpErrors.notFound('Member not found');
+  if (member.deletedAt) throw memberDeleted();
 
   if (input.type === 'purchase' && input.amount < 0) {
     throw httpErrors.badRequest(

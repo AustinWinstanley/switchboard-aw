@@ -159,6 +159,7 @@ workspace's timezone. Cancelled bookings are included.
 | GET    | `/api/members/:id`         | Admin. Includes ledger and recent bookings         |
 | POST   | `/api/members`             | Admin                                              |
 | PATCH  | `/api/members/:id`         | Admin                                              |
+| DELETE | `/api/members/:id`         | Admin. See [Deleting a member](#deleting-a-member) |
 | POST   | `/api/members/:id/credits` | Admin. `{ amount, type, note? }`                   |
 | GET    | `/api/credits`             | Own balance and ledger                             |
 | POST   | `/api/credits/transfer`    | `{ email, amount, note? }`, same workspace         |
@@ -182,6 +183,23 @@ workspace's timezone. Cancelled bookings are included.
 - `activeOnly=true` leaves out inactive members.
 - `sort` is one of `name` (default), `email`, `role`, `company`, `creditBalance`, `bookingCount`,
   `lastBookingAt` or `isActive`; `order` is `asc` (default) or `desc`. Empty values always come last.
+
+### Deleting a member
+
+`DELETE /api/members/:id` erases a member's personal data and returns `204`. It cannot be undone.
+
+- **Removed:** name, email, phone, company, password and last sign-in; the title, notes and cancellation
+  reason of their bookings; ledger notes typed by a person, including the other member's copy of a
+  transfer note; their address in the email log.
+- **Kept:** the member's row, shown as "Deleted member", with their bookings, credit amounts and
+  remaining balance. Invoices do not change.
+- Bookings that have not started are cancelled with a full refund. No email is sent.
+- Deleted members cannot sign in, be edited, receive credits or be booked for, and they are left out of
+  the member list. Their email address can be used again.
+- Only owners can delete an owner. Nobody can delete themselves.
+
+It does not reach text elsewhere that mentions the person, such as another member's booking title, or
+copies outside the database, such as backups, server logs and sent emails.
 
 ### Errors
 

@@ -7,19 +7,20 @@ import {
   type UpdateMemberInput,
 } from '@switchboard/shared';
 import { prisma } from '../db';
+import { memberDeleted } from '../errors';
 import { httpErrors } from '../lib/httpErrors';
 import { hashPassword } from '../lib/password';
 import { sendMail } from '../mail/mailer';
 import { welcomeEmail } from '../mail/templates';
 import type { AuthContext } from '../plugins/auth';
 import { toBookingDto, toMemberDto } from '../serializers';
-import { applyCredits } from './creditLedger';
+import { OPENING_BALANCE_NOTE, applyCredits } from './creditLedger';
 import { getLedgerForMember } from './creditService';
 import { assertAnotherActiveOwner, lockWorkspaceOwnership } from './ownerGuard';
 
 const RECENT_BOOKINGS = 10;
 
-async function findMember(
+export async function findMember(
   tenantId: string,
   memberId: string,
   db: Prisma.TransactionClient = prisma,
@@ -90,7 +91,7 @@ export async function createMember(
       memberId: created.id,
       amount: input.initialCredits,
       type: 'purchase',
-      note: 'Starting balance',
+      note: OPENING_BALANCE_NOTE,
       createdById: actor.id,
     });
     return opening.member;
@@ -106,7 +107,7 @@ export async function createMember(
       actor.tenantId,
     );
   } catch (err) {
-    console.error(`Failed to send welcome email to ${member.email}`, err);
+    console.error(`Failed to send welcome email to member ${member.id}`, err);
   }
 
   return toMemberDto(member);
@@ -120,6 +121,7 @@ export async function updateMember(
   const updated = await prisma.$transaction(async (tx) => {
     await lockWorkspaceOwnership(tx, actor.tenantId);
     const member = await findMember(actor.tenantId, memberId, tx);
+    if (member.deletedAt) throw memberDeleted();
     assertMayUpdate(actor, member, input);
 
     const losesOwner =

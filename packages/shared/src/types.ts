@@ -150,6 +150,8 @@ export interface MemberDto {
   company: string | null;
   isActive: boolean;
   joinedAt: IsoDateTime;
+  /** Set when the member's personal data has been erased, which cannot be undone. */
+  deletedAt: IsoDateTime | null;
 }
 
 export interface MemberListItem extends MemberDto {

@@ -71,6 +71,7 @@ export function toMemberDto(member: Member): MemberDto {
     company: member.company,
     isActive: member.isActive,
     joinedAt: member.joinedAt.toISOString(),
+    deletedAt: member.deletedAt ? member.deletedAt.toISOString() : null,
   };
 }
 
