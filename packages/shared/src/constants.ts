@@ -21,6 +21,22 @@ export const SLOT_MINUTES = 30;
 export const MIN_BOOKING_MINUTES = 30;
 export const DEFAULT_MAX_BOOKING_HOURS = 8;
 
+export const SORT_ORDERS = ['asc', 'desc'] as const;
+export type SortOrder = (typeof SORT_ORDERS)[number];
+
+/** What `GET /api/members` can sort by. */
+export const MEMBER_SORT_FIELDS = [
+  'name',
+  'email',
+  'role',
+  'company',
+  'creditBalance',
+  'bookingCount',
+  'lastBookingAt',
+  'isActive',
+] as const;
+export type MemberSortField = (typeof MEMBER_SORT_FIELDS)[number];
+
 export const SUPPORTED_TIMEZONES = [
   'America/New_York',
   'America/Chicago',

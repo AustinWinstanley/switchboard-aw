@@ -1,26 +1,27 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CreateMemberInput,
   GrantCreditsInput,
   LedgerEntryDto,
   MemberDetail,
   MemberDto,
-  MemberListItem,
+  MemberListResponse,
   UpdateMemberInput,
 } from '@switchboard/shared';
 import { api } from './client';
-import { queryKeys } from './queryKeys';
+import { queryKeys, type MemberListParams } from './queryKeys';
 
 interface GrantCreditsResponse {
   member: MemberDto;
   entry: LedgerEntryDto;
 }
 
-export function useMembers(enabled = true) {
+export function useMembers(params: MemberListParams, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.members.list,
-    queryFn: () => api.get<MemberListItem[]>('/members'),
+    queryKey: queryKeys.members.list(params),
+    queryFn: () => api.get<MemberListResponse>('/members', { ...params }),
     enabled,
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -1,14 +1,11 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { createMemberSchema, grantCreditsSchema, updateMemberSchema } from '@switchboard/shared';
 import type { ZodTypeAny, z } from 'zod';
+import { parsePagination } from '../lib/pagination';
 import { authenticate, requireRole } from '../plugins/auth';
 import { grantCredits } from '../services/creditService';
-import {
-  createMember,
-  getMemberDetail,
-  listMembers,
-  updateMember,
-} from '../services/memberService';
+import { listMembers, parseMemberListQuery } from '../services/memberListService';
+import { createMember, getMemberDetail, updateMember } from '../services/memberService';
 
 interface IdParams {
   id: string;
@@ -37,8 +34,12 @@ export async function memberRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', authenticate);
   app.addHook('preHandler', requireRole('admin'));
 
-  app.get('/members', async (request) => {
-    return listMembers(request.user);
+  app.get<{ Querystring: Record<string, unknown> }>('/members', async (request) => {
+    return listMembers(
+      request.user,
+      parseMemberListQuery(request.query),
+      parsePagination(request.query),
+    );
   });
 
   app.get<{ Params: IdParams }>('/members/:id', async (request) => {
