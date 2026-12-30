@@ -1,6 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { config } from '../config';
 import { prisma } from '../db';
+import { redactEmails } from '../lib/logging';
 
 export interface MailMessage {
   to: string;
@@ -24,6 +25,23 @@ function getTransporter(): Transporter {
     });
   }
   return transporter;
+}
+
+/**
+ * Why a message could not be sent, safe to log. The original error names the recipient in its
+ * message and in several properties, so only the useful parts are copied.
+ */
+export class MailDeliveryError extends Error {
+  readonly code?: string;
+  readonly responseCode?: number;
+
+  constructor(original: unknown) {
+    super(redactEmails(original instanceof Error ? original.message : String(original)));
+    this.name = 'MailDeliveryError';
+    const { code, responseCode } = (original ?? {}) as { code?: string; responseCode?: number };
+    this.code = code;
+    this.responseCode = responseCode;
+  }
 }
 
 async function recordDelivery(
@@ -60,7 +78,7 @@ export async function sendMail(
       'failed',
       err instanceof Error ? err.message : String(err),
     );
-    throw err;
+    throw new MailDeliveryError(err);
   }
   await recordDelivery(message, tenantId, 'sent', null);
 }

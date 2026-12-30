@@ -96,6 +96,9 @@ Public API keys:
   rounded to a cent (half up), the subtotal is the sum of the rounded lines, tax is the subtotal times
   the tax rate rounded to a cent, and the total is subtotal plus tax.
 - **Email.** Booking confirmations and other notices go to Mailpit in development.
+- **Logs.** Request URLs are logged without the values that could be personal data, such as a member
+  search, and mail errors without the address. New query parameters are hidden until they are listed in
+  `apps/api/src/lib/logging.ts`.
 - **Times.** The database stores UTC. Each workspace has a timezone and the UI always shows
   workspace-local time.
 
