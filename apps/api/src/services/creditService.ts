@@ -11,6 +11,7 @@ import { sendMail } from '../mail/mailer';
 import { creditsAddedEmail } from '../mail/templates';
 import type { AuthContext } from '../plugins/auth';
 import { toLedgerEntryDto, toMemberDto } from '../serializers';
+import { InsufficientCreditsError, applyCredits } from './creditLedger';
 
 const LEDGER_PAGE_SIZE = 100;
 
@@ -86,28 +87,26 @@ export async function grantCredits(
       'Purchases must be a positive amount; use an adjustment to remove credits',
     );
   }
-  if (member.creditBalance + input.amount < 0) {
-    throw httpErrors.badRequest(
-      `Cannot remove ${Math.abs(input.amount)} credits; ${member.name} only has ${member.creditBalance}`,
-    );
-  }
 
-  const [entry, updated] = await prisma.$transaction([
-    prisma.creditLedger.create({
-      data: {
+  const { member: updated, entry } = await prisma
+    .$transaction((tx) =>
+      applyCredits(tx, {
         tenantId: actor.tenantId,
         memberId: member.id,
         amount: input.amount,
         type: input.type,
         note: input.note?.trim() || null,
         createdById: actor.id,
-      },
-    }),
-    prisma.member.update({
-      where: { id: member.id },
-      data: { creditBalance: { increment: input.amount } },
-    }),
-  ]);
+      }),
+    )
+    .catch((err: unknown) => {
+      if (err instanceof InsufficientCreditsError) {
+        throw httpErrors.badRequest(
+          `Cannot remove ${Math.abs(input.amount)} credits; ${member.name} only has ${err.balance}`,
+        );
+      }
+      throw err;
+    });
 
   await notifyBalanceChange(updated, actor.tenantId, input.amount, input.note ?? null);
 

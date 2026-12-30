@@ -1,0 +1,54 @@
+import type { CreditLedger, LedgerType, Member, Prisma } from '@prisma/client';
+
+export interface CreditChange {
+  tenantId: string;
+  memberId: string;
+  /** Positive to add credits, negative to spend them. */
+  amount: number;
+  type: LedgerType;
+  bookingId?: string;
+  note?: string | null;
+  createdById: string | null;
+}
+
+/** A deduction was larger than the member's balance. Callers turn this into their own response. */
+export class InsufficientCreditsError extends Error {
+  constructor(readonly balance: number) {
+    super(`Only ${balance} credits available`);
+    this.name = 'InsufficientCreditsError';
+  }
+}
+
+/**
+ * Changes a member's balance and writes the matching ledger row. Every credit
+ * movement should go through here, so that the two cannot drift apart.
+ *
+ * The balance check is part of the UPDATE, so simultaneous deductions cannot
+ * take a balance below zero. If the deduction does not fit, this throws and the
+ * caller's transaction must roll back.
+ *
+ * The UPDATE locks the member row until the transaction ends. A transaction that
+ * changes several members must do so in ascending id order to avoid deadlocks.
+ */
+export async function applyCredits(
+  tx: Prisma.TransactionClient,
+  change: CreditChange,
+): Promise<{ member: Member; entry: CreditLedger }> {
+  const { memberId, tenantId, amount } = change;
+
+  const [member] = await tx.member.updateManyAndReturn({
+    where: {
+      id: memberId,
+      tenantId,
+      ...(amount < 0 ? { creditBalance: { gte: -amount } } : {}),
+    },
+    data: { creditBalance: { increment: amount } },
+  });
+  if (!member) {
+    const current = await tx.member.findFirstOrThrow({ where: { id: memberId, tenantId } });
+    throw new InsufficientCreditsError(current.creditBalance);
+  }
+
+  const entry = await tx.creditLedger.create({ data: change });
+  return { member, entry };
+}

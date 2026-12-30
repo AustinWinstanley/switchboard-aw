@@ -114,3 +114,12 @@ export function nyTime(daysAhead: number, hour: number, minute = 0): string {
   utc.setUTCHours(hour + offsetHours, minute, 0, 0);
   return utc.toISOString();
 }
+
+/** A member's stored balance next to the sum of their ledger. The two must always match. */
+export async function creditTotals(memberId: string): Promise<{ balance: number; ledger: number }> {
+  const [member, ledger] = await Promise.all([
+    prisma.member.findUniqueOrThrow({ where: { id: memberId } }),
+    prisma.creditLedger.aggregate({ where: { memberId }, _sum: { amount: true } }),
+  ]);
+  return { balance: member.creditBalance, ledger: ledger._sum.amount ?? 0 };
+}
