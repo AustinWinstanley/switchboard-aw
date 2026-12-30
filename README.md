@@ -100,6 +100,12 @@ Public API keys:
   subscription plus one line per resource for the hours booked that month, plus tax. Each line is
   rounded to a cent (half up), the subtotal is the sum of the rounded lines, tax is the subtotal times
   the tax rate rounded to a cent, and the total is subtotal plus tax.
+- **Monthly invoice job.** `pnpm --filter @switchboard/api job:invoices` invoices each workspace for the
+  month that ended last in its own timezone, and emails the contact. Nothing in this repository schedules
+  it: **run it every hour** (cron `0 * * * *`), because months end at a different time in each timezone. It
+  never replaces an invoice, and running it again or on several instances is safe. It catches up for three
+  days after a month ends. After that it reports the month as `missed` and exits with code 1 until an
+  admin generates the invoice.
 - **Invoice corrections.** A paid invoice never changes. If one was wrong, a row in
   `invoice_corrections` beside it has its own reference, the original and corrected figures and the
   differences. Draft and issued invoices are corrected directly, and the same table keeps their old
