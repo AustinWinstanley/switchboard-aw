@@ -112,35 +112,38 @@ Public API keys:
 
 ## API
 
-All `/api` routes except login take `Authorization: Bearer <token>`.
+All `/api` routes except login and health take `Authorization: Bearer <token>`. "Admin" below means
+admins and owners.
+
+Lists of bookings, members and emails are paged with `?page=&pageSize=` and return
+`{ items, total, page, pageSize }`. A page has 20 items by default and at most 100.
 
 ### Auth
 
 | Method | Path                        | Notes                                             |
 | ------ | --------------------------- | ------------------------------------------------- |
 | POST   | `/api/auth/login`           | `{ email, password }` → `{ token, user, tenant }` |
-| POST   | `/api/auth/refresh`         | Exchange a token for a fresh one                  |
 | GET    | `/api/auth/me`              | Current user and workspace                        |
 | PATCH  | `/api/auth/me`              | Update name, phone, company                       |
 | POST   | `/api/auth/change-password` | `{ currentPassword, newPassword }`                |
 
 ### Resources
 
-| Method | Path                                   | Notes                                                  |
-| ------ | -------------------------------------- | ------------------------------------------------------ |
-| GET    | `/api/resources`                       | `?type=room\|desk\|equipment`                          |
-| GET    | `/api/resources/:id`                   |                                                        |
-| POST   | `/api/resources`                       | Admin                                                  |
-| PATCH  | `/api/resources/:id`                   | Admin                                                  |
-| GET    | `/api/resources/:id/calendar`          | `?from=YYYY-MM-DD&to=YYYY-MM-DD`                       |
-| GET    | `/api/resources/:id/availability`      | `?date=YYYY-MM-DD`, half-hour slots for a day          |
-| GET    | `/api/resources/:id/availability/week` | `?weekStart=YYYY-MM-DD`, the same for Monday to Sunday |
+| Method | Path                                   | Notes                                                                |
+| ------ | -------------------------------------- | -------------------------------------------------------------------- |
+| GET    | `/api/resources`                       | `?type=room\|desk\|equipment`. Admins can add `includeInactive=true` |
+| GET    | `/api/resources/:id`                   |                                                                      |
+| POST   | `/api/resources`                       | Admin                                                                |
+| PATCH  | `/api/resources/:id`                   | Admin                                                                |
+| GET    | `/api/resources/:id/calendar`          | `?weekStart=YYYY-MM-DD`, bookings from Monday to Sunday              |
+| GET    | `/api/resources/:id/availability`      | `?date=YYYY-MM-DD`, half-hour slots for a day                        |
+| GET    | `/api/resources/:id/availability/week` | `?weekStart=YYYY-MM-DD`, the same for Monday to Sunday               |
 
 ### Bookings
 
 | Method | Path                             | Notes                                                                                                    |
 | ------ | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/bookings`                  | Own bookings. `?when=upcoming\|past\|all&resourceId=`                                                    |
+| GET    | `/api/bookings`                  | Own bookings. `?when=upcoming\|past\|all&status=confirmed\|cancelled`                                    |
 | POST   | `/api/bookings`                  | `{ resourceId, startTime, endTime, attendeeCount, title?, notes?, memberId? }`, times as UTC ISO strings |
 | GET    | `/api/bookings/:id`              | Own bookings only; admins can read any in the workspace                                                  |
 | PATCH  | `/api/bookings/:id`              | Title, notes, attendee count                                                                             |
@@ -148,10 +151,13 @@ All `/api` routes except login take `Authorization: Bearer <token>`.
 | POST   | `/api/bookings/:id/cancel`       | Own bookings that have not started. Refunds by the workspace's cancellation policy                       |
 | GET    | `/api/admin/bookings`            | Admin. `?from=&to=&resourceId=&memberId=&status=`                                                        |
 | GET    | `/api/admin/bookings/export`     | Admin. `?from=YYYY-MM-DD&to=YYYY-MM-DD`, both required. See [Bookings export](#bookings-export)          |
-| POST   | `/api/admin/bookings/:id/cancel` | Admin. Refunds the booking in full                                                                       |
+| POST   | `/api/admin/bookings/:id/cancel` | Admin. `{ reason? }`. Refunds the booking in full                                                        |
 
 `attendeeCount` cannot be more than the resource's capacity. This also applies when a booking's count is
 changed, and to bookings made through the public API.
+
+In `GET /api/admin/bookings`, `from` and `to` are ISO 8601 times that filter on the start of the booking.
+`from` is included and `to` is not. A date without a time means midnight UTC.
 
 #### Bookings export
 
@@ -170,26 +176,26 @@ workspace's timezone. Cancelled bookings are included.
 
 ### Members, credits, invoices, workspace
 
-| Method | Path                       | Notes                                              |
-| ------ | -------------------------- | -------------------------------------------------- |
-| GET    | `/api/members`             | Admin. See [Member search](#member-search)         |
-| GET    | `/api/members/:id`         | Admin. Includes ledger and recent bookings         |
-| POST   | `/api/members`             | Admin                                              |
-| PATCH  | `/api/members/:id`         | Admin                                              |
-| DELETE | `/api/members/:id`         | Admin. See [Deleting a member](#deleting-a-member) |
-| POST   | `/api/members/:id/credits` | Admin. `{ amount, type, note? }`                   |
-| GET    | `/api/credits`             | Own balance and ledger                             |
-| POST   | `/api/credits/transfer`    | `{ email, amount, note? }`, same workspace         |
-| GET    | `/api/invoices`            | Admin                                              |
-| GET    | `/api/invoices/:id`        | Admin                                              |
-| POST   | `/api/invoices/generate`   | Admin. `{ month: "YYYY-MM" }`                      |
-| PATCH  | `/api/invoices/:id`        | Admin. `{ status: "paid" }`                        |
-| POST   | `/api/invoices/:id/send`   | Admin. Emails the invoice to the workspace contact |
-| GET    | `/api/tenant`              | Workspace settings                                 |
-| PATCH  | `/api/tenant`              | Admin                                              |
-| GET    | `/api/tenant/api-keys`     | Admin                                              |
-| POST   | `/api/tenant/api-keys`     | Owner                                              |
-| DELETE | `/api/tenant/api-keys/:id` | Owner                                              |
+| Method | Path                       | Notes                                                       |
+| ------ | -------------------------- | ----------------------------------------------------------- |
+| GET    | `/api/members`             | Admin. See [Member search](#member-search)                  |
+| GET    | `/api/members/:id`         | Admin. Includes ledger and recent bookings                  |
+| POST   | `/api/members`             | Admin                                                       |
+| PATCH  | `/api/members/:id`         | Admin                                                       |
+| DELETE | `/api/members/:id`         | Admin. See [Deleting a member](#deleting-a-member)          |
+| POST   | `/api/members/:id/credits` | Admin. `{ amount, type, note? }`                            |
+| GET    | `/api/credits`             | Own balance and ledger                                      |
+| POST   | `/api/credits/transfer`    | `{ email, amount, note? }`, same workspace                  |
+| GET    | `/api/invoices`            | Admin                                                       |
+| GET    | `/api/invoices/:id`        | Admin                                                       |
+| POST   | `/api/invoices/generate`   | Admin. `{ month: "YYYY-MM" }`. Emails the workspace contact |
+| POST   | `/api/invoices/:id/pay`    | Admin. Marks the invoice as paid                            |
+| GET    | `/api/tenant`              | Workspace settings                                          |
+| PATCH  | `/api/tenant`              | Admin. Only owners can change the timezone                  |
+| GET    | `/api/tenant/emails`       | Admin. Email log, including failures                        |
+| GET    | `/api/tenant/api-keys`     | Admin                                                       |
+| POST   | `/api/tenant/api-keys`     | Owner. `{ name }`. The key is only shown in this response   |
+| DELETE | `/api/tenant/api-keys/:id` | Owner. Revokes the key                                      |
 
 #### Member search
 
@@ -218,6 +224,13 @@ workspace's timezone. Cancelled bookings are included.
 It does not reach text elsewhere that mentions the person, such as another member's booking title, or
 copies outside the database, such as backups, server logs and sent emails.
 
+### Dashboard and health
+
+| Method | Path             | Notes                                                    |
+| ------ | ---------------- | -------------------------------------------------------- |
+| GET    | `/api/dashboard` | Own summary, plus the workspace's for admins             |
+| GET    | `/api/health`    | No token needed. `503` if the database cannot be reached |
+
 ### Errors
 
 Errors are returned as:
@@ -236,7 +249,8 @@ Errors are returned as:
 For partner integrations (website widgets, reception tablets). Authenticate with a workspace API key
 in the `X-API-Key` header. Base path: `/public/v1`.
 
-`GET /public/v1/resources` lists the workspace's active resources and its timezone.
+`GET /public/v1/resources` lists the workspace's active resources and its timezone. It takes an optional
+`?type=room|desk|equipment`.
 
 `POST /public/v1/bookings` creates a booking for a member, identified by email:
 
