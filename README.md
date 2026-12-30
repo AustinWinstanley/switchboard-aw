@@ -137,15 +137,15 @@ Lists of bookings, members and emails are paged with `?page=&pageSize=` and retu
 
 ### Resources
 
-| Method | Path                                   | Notes                                                                |
-| ------ | -------------------------------------- | -------------------------------------------------------------------- |
-| GET    | `/api/resources`                       | `?type=room\|desk\|equipment`. Admins can add `includeInactive=true` |
-| GET    | `/api/resources/:id`                   |                                                                      |
-| POST   | `/api/resources`                       | Admin                                                                |
-| PATCH  | `/api/resources/:id`                   | Admin                                                                |
-| GET    | `/api/resources/:id/calendar`          | `?weekStart=YYYY-MM-DD`, bookings from Monday to Sunday              |
-| GET    | `/api/resources/:id/availability`      | `?date=YYYY-MM-DD`, half-hour slots for a day                        |
-| GET    | `/api/resources/:id/availability/week` | `?weekStart=YYYY-MM-DD`, the same for Monday to Sunday               |
+| Method | Path                                   | Notes                                                                                                |
+| ------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| GET    | `/api/resources`                       | `?type=room\|desk\|equipment`. Admins can add `includeInactive=true`                                 |
+| GET    | `/api/resources/:id`                   |                                                                                                      |
+| POST   | `/api/resources`                       | Admin                                                                                                |
+| PATCH  | `/api/resources/:id`                   | Admin                                                                                                |
+| GET    | `/api/resources/:id/calendar`          | `?weekStart=YYYY-MM-DD`, bookings from Monday to Sunday; members see other people's only as "Booked" |
+| GET    | `/api/resources/:id/availability`      | `?date=YYYY-MM-DD`, half-hour slots for a day                                                        |
+| GET    | `/api/resources/:id/availability/week` | `?weekStart=YYYY-MM-DD`, the same for Monday to Sunday                                               |
 
 ### Bookings
 

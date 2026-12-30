@@ -130,4 +130,60 @@ describe('weekly calendar', () => {
     expect(await week('2027-07-12')).toEqual({ '2027-07-12': [id] });
     expect(await week('2027-07-05')).toEqual({});
   });
+
+  describe('who can see the details of a booking', () => {
+    let id: string;
+
+    beforeEach(async () => {
+      await prisma.member.update({ where: { id: member.id }, data: { name: 'Robin Vale' } });
+      id = await bookingAt('2027-07-07T09:00:00Z', '2027-07-07T10:00:00Z');
+      await prisma.booking.update({
+        where: { id },
+        data: { title: 'Redundancy meeting', attendeeCount: 7 },
+      });
+    });
+
+    async function seenBy(viewer: Member) {
+      const response = await request(app.server)
+        .get(`/api/resources/${desk.id}/calendar`)
+        .query({ weekStart: '2027-07-05' })
+        .set(authHeader(viewer));
+      expect(response.status).toBe(200);
+      const bookings = (response.body as CalendarResponse).days.flatMap((day) => day.bookings);
+      return { bookings, raw: response.text };
+    }
+
+    it('tells another member only that the time is taken', async () => {
+      const { bookings, raw } = await seenBy(await createMember(tenant, 'member'));
+
+      expect(bookings).toEqual([
+        {
+          id,
+          memberId: null,
+          memberName: 'Booked',
+          title: null,
+          startTime: '2027-07-07T09:00:00.000Z',
+          endTime: '2027-07-07T10:00:00.000Z',
+          attendeeCount: null,
+          status: 'confirmed',
+          isMine: false,
+        },
+      ]);
+      expect(raw).not.toContain('Robin Vale');
+      expect(raw).not.toContain('Redundancy meeting');
+      expect(raw).not.toContain(member.id);
+    });
+
+    const details = { memberName: 'Robin Vale', title: 'Redundancy meeting', attendeeCount: 7 };
+
+    it('shows members their own bookings in full', async () => {
+      const { bookings } = await seenBy(member);
+      expect(bookings).toMatchObject([{ id, memberId: member.id, ...details, isMine: true }]);
+    });
+
+    it.each(['admin', 'owner'] as const)('shows an %s every booking in full', async (role) => {
+      const { bookings } = await seenBy(await createMember(tenant, role));
+      expect(bookings).toMatchObject([{ id, memberId: member.id, ...details, isMine: false }]);
+    });
+  });
 });
