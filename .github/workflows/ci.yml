@@ -8,13 +8,31 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels its older run. Every commit on main is checked.
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+# No "concurrency": GitHub can start two runs for one commit, and cancelling either one
+# leaves cancelled required checks that block the merge.
 
-# Job names may be required status checks, so keep them stable.
+# lint, typecheck, test and e2e are required checks. Skip them with a job-level "if", which
+# counts as passed; with "paths" on the workflow they would never report.
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # HEAD^1 is the pull request's base, or the previous commit on main
+      - id: diff
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- . ':!*.md' ':!.github/workflows/claude*.yml'; then
+            echo "code=false"
+          else
+            echo "code=true"
+          fi | tee -a "$GITHUB_OUTPUT"
+
   lint:
     name: lint
     runs-on: ubuntu-24.04
@@ -30,6 +48,8 @@ jobs:
 
   typecheck:
     name: typecheck
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -41,6 +61,8 @@ jobs:
 
   test:
     name: test
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -67,6 +89,8 @@ jobs:
 
   e2e:
     name: e2e
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

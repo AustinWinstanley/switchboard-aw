@@ -42,7 +42,7 @@ Found outside the backlog.
 | UP-2 | fixed | Parallel requests could double-book, overspend and refund twice; writes are now transactional, with database constraints behind them. |
 | UP-3 | fixed | An admin could deactivate the last owner, and two owners could demote each other at the same time; only owners can change owners now, one change at a time. |
 | UP-4 | done | There was no plan or decision log; added PLAN.md and this file. |
-| UP-5 | fixed | There was no CI; GitHub Actions now runs lint, formatting, type checks, API tests and e2e on every pull request. |
+| UP-5 | fixed | There was no CI; GitHub Actions now runs lint, formatting, type checks, API tests and e2e on every pull request, or only lint and formatting for changes to docs or the Claude workflows. |
 | UP-6 | deferred | Tokens stay valid after a password change. |
 | UP-7 | deferred | The JWT secret falls back to a public default in production. |
 | UP-8 | deferred | Login attempts are not throttled. |
