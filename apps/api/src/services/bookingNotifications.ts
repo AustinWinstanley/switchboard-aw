@@ -27,11 +27,12 @@ async function sendBookingConfirmation(
   member: Member,
   resource: Resource,
   tenant: Tenant,
+  balance: number,
 ): Promise<void> {
   const { day, time } = describeBookingTime(booking, tenant);
   const manageUrl = `${config.webBaseUrl}/bookings`;
   const cost = formatCredits(booking.creditCost);
-  const remaining = formatCredits(member.creditBalance - booking.creditCost);
+  const remaining = formatCredits(balance);
 
   const lines = [
     `Hi ${member.name},`,
@@ -145,9 +146,10 @@ export async function notifyBookingCreated(
   member: Member,
   resource: Resource,
   tenant: Tenant,
+  balance: number,
 ): Promise<void> {
   try {
-    await sendBookingConfirmation(booking, member, resource, tenant);
+    await sendBookingConfirmation(booking, member, resource, tenant, balance);
   } catch (err) {
     console.error(`Failed to send confirmation for booking ${booking.id}`, err);
   }

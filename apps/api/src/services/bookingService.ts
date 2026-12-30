@@ -1,9 +1,7 @@
-import type { Booking, Member, Prisma, Resource, Tenant } from '@prisma/client';
+import type { Booking, Member, Prisma, Resource } from '@prisma/client';
 import {
   MIN_BOOKING_MINUTES,
   SLOT_MINUTES,
-  creditsForBooking,
-  formatCredits,
   hasRole,
   type BookingDto,
   type BookingListResponse,
@@ -12,14 +10,15 @@ import {
   type UpdateBookingInput,
 } from '@switchboard/shared';
 import { prisma } from '../db';
-import { AppError, conflict, forbidden, notFound, validationError } from '../errors';
+import { forbidden, notFound, validationError } from '../errors';
 import type { PageParams } from '../lib/pagination';
-import { HOUR_MS, MINUTE_MS, formatLocal } from '../lib/time';
+import { HOUR_MS, MINUTE_MS } from '../lib/time';
 import type { ApiClient } from '../plugins/apiKey';
 import type { AuthContext } from '../plugins/auth';
 import { toBookingDto } from '../serializers';
 import { notifyBookingCreated, sendCancellationNotice } from './bookingNotifications';
 import { validateAttendeeCount, validateBookingWindow } from './bookingRules';
+import { cancelBooking, fullRefund, insertBooking, type NewBooking } from './bookingWrites';
 import { loadResource, loadTenant } from './lookups';
 
 const API_MAX_BOOKING_HOURS = 12;
@@ -64,107 +63,15 @@ async function loadBookingForTenant(
 }
 
 // ---------------------------------------------------------------------------
-// Conflicts
-// ---------------------------------------------------------------------------
-
-async function findConflictingBooking(
-  resourceId: string,
-  start: Date,
-  end: Date,
-  ignoreBookingId?: string,
-): Promise<Booking | null> {
-  return prisma.booking.findFirst({
-    where: {
-      resourceId,
-      status: 'confirmed',
-      startTime: { lt: end },
-      endTime: { gt: start },
-      ...(ignoreBookingId ? { id: { not: ignoreBookingId } } : {}),
-    },
-    orderBy: { startTime: 'asc' },
-  });
-}
-
-function conflictError(resource: Resource, tenant: Tenant, existing: Booking): AppError {
-  const from = formatLocal(existing.startTime, tenant.timezone, 'h:mm a');
-  const until = formatLocal(existing.endTime, tenant.timezone, 'h:mm a');
-  return conflict(
-    'BOOKING_CONFLICT',
-    `${resource.name} is already booked from ${from} to ${until}`,
-    {
-      conflictStart: existing.startTime.toISOString(),
-      conflictEnd: existing.endTime.toISOString(),
-    },
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Credits
-// ---------------------------------------------------------------------------
-
-function assertSufficientCredits(member: Member, cost: number): void {
-  if (member.creditBalance < cost) {
-    throw new AppError(
-      402,
-      'INSUFFICIENT_CREDITS',
-      `This booking costs ${formatCredits(cost)} but the balance is ${formatCredits(member.creditBalance)}`,
-      { required: cost, balance: member.creditBalance },
-    );
-  }
-}
-
-async function chargeForBooking(
-  booking: Booking,
-  resource: Resource,
-  actorId: string | null,
-): Promise<void> {
-  if (booking.creditCost === 0) return;
-
-  await prisma.creditLedger.create({
-    data: {
-      tenantId: booking.tenantId,
-      memberId: booking.memberId,
-      amount: -booking.creditCost,
-      type: 'booking',
-      bookingId: booking.id,
-      note: `Booking: ${resource.name}`,
-      createdById: actorId,
-    },
-  });
-  await prisma.member.update({
-    where: { id: booking.memberId },
-    data: { creditBalance: { decrement: booking.creditCost } },
-  });
-}
-
-async function refundBooking(
-  booking: Booking,
-  resource: Resource,
-  amount: number,
-  actorId: string | null,
-): Promise<void> {
-  if (amount <= 0) return;
-
-  await prisma.creditLedger.create({
-    data: {
-      tenantId: booking.tenantId,
-      memberId: booking.memberId,
-      amount,
-      type: 'refund',
-      bookingId: booking.id,
-      note: `Refund: ${resource.name}`,
-      createdById: actorId,
-    },
-  });
-  await prisma.member.update({
-    where: { id: booking.memberId },
-    data: { creditBalance: { increment: amount } },
-  });
-}
-
-// ---------------------------------------------------------------------------
 // Create
 // ---------------------------------------------------------------------------
+
+/** The part every way of booking shares, once its own checks have passed. */
+async function bookAndNotify(input: NewBooking): Promise<BookingDto> {
+  const { booking, balance } = await prisma.$transaction((tx) => insertBooking(tx, input));
+  await notifyBookingCreated(booking, input.member, input.resource, input.tenant, balance);
+  return toBookingDto({ ...booking, resource: input.resource, member: input.member });
+}
 
 export async function createBooking(
   actor: AuthContext,
@@ -194,42 +101,25 @@ export async function createBooking(
 
   const start = new Date(input.startTime);
   const end = new Date(input.endTime);
-  const minutes = validateBookingWindow(start, end, tenant, resource, {
+  validateBookingWindow(start, end, tenant, resource, {
     allowPast: hasRole(actor.role, 'admin'),
   });
 
   const attendeeCount = input.attendeeCount ?? 1;
   validateAttendeeCount(attendeeCount);
 
-  const existing = await findConflictingBooking(resource.id, start, end);
-  if (existing) {
-    throw conflictError(resource, tenant, existing);
-  }
-
-  const creditCost = creditsForBooking(resource.hourlyCreditCost, minutes);
-  assertSufficientCredits(member, creditCost);
-
-  const booking = await prisma.booking.create({
-    data: {
-      tenantId: tenant.id,
-      resourceId: resource.id,
-      memberId: member.id,
-      startTime: start,
-      endTime: end,
-      attendeeCount,
-      title: input.title?.trim() || null,
-      notes: input.notes?.trim() || null,
-      creditCost,
-      status: 'confirmed',
-      source: onBehalf ? 'admin' : 'web',
-      createdById: actor.id,
-    },
+  return bookAndNotify({
+    tenant,
+    resource,
+    member,
+    start,
+    end,
+    attendeeCount,
+    title: input.title,
+    notes: input.notes,
+    source: onBehalf ? 'admin' : 'web',
+    createdById: actor.id,
   });
-
-  await chargeForBooking(booking, resource, actor.id);
-  await notifyBookingCreated(booking, member, resource, tenant);
-
-  return toBookingDto({ ...booking, resource, member });
 }
 
 /**
@@ -282,34 +172,18 @@ export async function createBookingFromApi(
   const attendeeCount = input.attendeeCount ?? 1;
   validateAttendeeCount(attendeeCount);
 
-  const existing = await findConflictingBooking(resource.id, start, end);
-  if (existing) {
-    throw conflictError(resource, tenant, existing);
-  }
-
-  const creditCost = creditsForBooking(resource.hourlyCreditCost, minutes);
-  assertSufficientCredits(member, creditCost);
-
-  const booking = await prisma.booking.create({
-    data: {
-      tenantId: tenant.id,
-      resourceId: resource.id,
-      memberId: member.id,
-      startTime: start,
-      endTime: end,
-      attendeeCount,
-      title: input.title?.trim() || null,
-      notes: input.notes?.trim() || null,
-      creditCost,
-      status: 'confirmed',
-      source: 'api',
-    },
+  return bookAndNotify({
+    tenant,
+    resource,
+    member,
+    start,
+    end,
+    attendeeCount,
+    title: input.title,
+    notes: input.notes,
+    source: 'api',
+    createdById: null,
   });
-
-  await chargeForBooking(booking, resource, null);
-  await notifyBookingCreated(booking, member, resource, tenant);
-
-  return toBookingDto({ ...booking, resource, member });
 }
 
 // ---------------------------------------------------------------------------
@@ -359,40 +233,31 @@ export async function cancelBookingAsAdmin(
     throw forbidden();
   }
 
-  const booking = await loadBookingForTenant(actor.tenantId, bookingId);
-  if (booking.status === 'cancelled') {
-    throw conflict('BOOKING_ALREADY_CANCELLED', 'This booking has already been cancelled');
-  }
-
+  const existing = await loadBookingForTenant(actor.tenantId, bookingId);
   const tenant = await loadTenant(actor.tenantId);
   const trimmedReason = reason?.trim() || null;
 
-  const cancelled = await prisma.booking.update({
-    where: { id: booking.id },
-    data: {
-      status: 'cancelled',
-      cancelledAt: new Date(),
-      cancelledById: actor.id,
-      cancelReason: trimmedReason,
-    },
-    include: { resource: true, member: true },
-  });
-
   // Cancellations made by the workspace always return the full cost.
-  const refund = booking.creditCost;
-  await refundBooking(cancelled, booking.resource, refund, actor.id);
+  const { booking: cancelled, refunded } = await prisma.$transaction((tx) =>
+    cancelBooking(tx, {
+      booking: existing,
+      cancelledById: actor.id,
+      reason: trimmedReason,
+      refundPolicy: fullRefund,
+    }),
+  );
 
   try {
     await sendCancellationNotice(
       cancelled,
-      booking.member,
-      booking.resource,
+      cancelled.member,
+      cancelled.resource,
       tenant,
-      refund,
+      refunded,
       trimmedReason,
     );
   } catch (err) {
-    console.error(`Failed to send cancellation notice for booking ${booking.id}`, err);
+    console.error(`Failed to send cancellation notice for booking ${cancelled.id}`, err);
   }
 
   return toBookingDto(cancelled);
