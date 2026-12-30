@@ -1,6 +1,11 @@
 import { useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { formatMoney, generateInvoiceSchema } from '@switchboard/shared';
+import {
+  formatMoney,
+  generateInvoiceSchema,
+  type InvoiceDto,
+  type InvoiceFigures,
+} from '@switchboard/shared';
 import { errorMessage } from '../../api/client';
 import { useGenerateInvoice, useInvoices } from '../../api/invoices';
 import { useSession } from '../../auth/AuthContext';
@@ -15,6 +20,30 @@ import { PageLoader } from '../../components/Spinner';
 import { Table, Td, Th } from '../../components/Table';
 import { useToast } from '../../components/Toast';
 import { formatDateRange, previousMonthIn } from '../../lib/dates';
+
+interface FigureCellProps {
+  invoice: InvoiceDto;
+  figure: keyof InvoiceFigures;
+}
+
+/** A figure as issued. If the invoice was already paid when it was corrected, the right one is below. */
+function FigureCell({ invoice, figure }: FigureCellProps) {
+  const isTotal = figure === 'total';
+  const correction = invoice.correction?.invoiceChanged ? null : invoice.correction;
+  // The corrected total is always shown, so that every corrected invoice can be seen to have one.
+  const showCorrected = correction && (isTotal || correction.difference[figure] !== 0);
+
+  return (
+    <Td align="right" className={isTotal ? 'font-semibold text-slate-900' : undefined}>
+      {formatMoney(invoice[figure], invoice.currency)}
+      {showCorrected && (
+        <p className="text-xs font-normal text-slate-500">
+          Corrected: {formatMoney(correction.corrected[figure], invoice.currency)}
+        </p>
+      )}
+    </Td>
+  );
+}
 
 export function InvoicesPage() {
   const { tenant } = useSession();
@@ -95,11 +124,9 @@ export function InvoicesPage() {
                 <Td>
                   <InvoiceStatusBadge status={invoice.status} />
                 </Td>
-                <Td align="right">{formatMoney(invoice.subtotal, invoice.currency)}</Td>
-                <Td align="right">{formatMoney(invoice.tax, invoice.currency)}</Td>
-                <Td align="right" className="font-semibold text-slate-900">
-                  {formatMoney(invoice.total, invoice.currency)}
-                </Td>
+                <FigureCell invoice={invoice} figure="subtotal" />
+                <FigureCell invoice={invoice} figure="tax" />
+                <FigureCell invoice={invoice} figure="total" />
               </tr>
             ))}
           </tbody>

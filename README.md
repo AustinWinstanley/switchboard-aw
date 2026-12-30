@@ -99,6 +99,7 @@ Public API keys:
   `invoice_corrections` beside it has its own reference, the original and corrected figures and the
   differences. Draft and issued invoices are corrected directly, and the same table keeps their old
   figures; `invoice_changed` says which of the two happened. Nothing is charged, refunded or emailed.
+  The invoice pages show a paid invoice as issued, with its correction beside it.
 - **Email.** Booking confirmations and other notices go to Mailpit in development.
 - **Logs.** Request URLs are logged without the values that could be personal data, such as a member
   search, and mail errors without the address. New query parameters are hidden until they are listed in
