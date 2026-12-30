@@ -67,6 +67,7 @@ Found outside the backlog.
 | UP-27 | deferred | Drop `bookings.api_times_utc` once the SW-104 correction has been deployed everywhere and no server from before the fix is running. |
 | UP-28 | fixed | When Postgres itself had no connections left, requests still got a 500; they now get the same 503 as UP-26. |
 | UP-29 | fixed | Member searches and refused emails put names and addresses in the server logs, where deleting a member (SW-116) cannot reach them; both are now redacted. |
+| UP-30 | fixed | Admins could still put text on a deleted member's past bookings, and an edit made during the deletion could bring erased text back. Both are now refused, as are edits to a booking that was just cancelled. |
 
 ## Product decisions
 

@@ -9,7 +9,7 @@ import {
   type UpdateBookingInput,
 } from '@switchboard/shared';
 import { prisma } from '../db';
-import { forbidden, notFound, validationError } from '../errors';
+import { forbidden, memberDeleted, notFound, validationError } from '../errors';
 import { parseApiTime } from '../lib/apiTime';
 import type { PageParams } from '../lib/pagination';
 import { HOUR_MS, MINUTE_MS } from '../lib/time';
@@ -24,6 +24,7 @@ import {
   inactiveMemberError,
   inactiveResourceError,
   insertBooking,
+  lockMembers,
   lockResources,
   type BookingWithRelations,
   type NewBooking,
@@ -189,6 +190,12 @@ export async function createBookingFromApi(
 // Update and cancel
 // ---------------------------------------------------------------------------
 
+function assertEditable(booking: Booking): void {
+  if (booking.status !== 'confirmed') {
+    throw validationError('Cancelled bookings cannot be edited');
+  }
+}
+
 export async function updateBooking(
   actor: AuthContext,
   bookingId: string,
@@ -200,9 +207,7 @@ export async function updateBooking(
   if (!isOwner && !hasRole(actor.role, 'admin')) {
     throw forbidden('You can only edit your own bookings');
   }
-  if (booking.status !== 'confirmed') {
-    throw validationError('Cancelled bookings cannot be edited');
-  }
+  assertEditable(booking);
   if (booking.endTime.getTime() < Date.now() && !hasRole(actor.role, 'admin')) {
     throw validationError('Past bookings cannot be edited');
   }
@@ -212,11 +217,16 @@ export async function updateBooking(
   if (input.notes !== undefined) data.notes = input.notes?.trim() || null;
 
   const updated = await prisma.$transaction(async (tx) => {
+    // Whatever changed before these locks were granted counts, so read the booking again.
     await lockResources(tx, [booking.resourceId]);
+    await lockMembers(tx, [booking.memberId]);
     const current = await tx.booking.findUniqueOrThrow({
       where: { id: booking.id },
-      include: { resource: true },
+      include: { resource: true, member: true },
     });
+    // Deleting a member clears the text on their bookings, and nobody may put any back.
+    if (current.member.deletedAt) throw memberDeleted();
+    assertEditable(current);
     // A booking that was already over capacity can still have its title or notes edited.
     if (input.attendeeCount !== undefined && input.attendeeCount !== current.attendeeCount) {
       assertFitsCapacity(current.resource, input.attendeeCount);

@@ -1,6 +1,6 @@
 import { Prisma, type Booking, type Member, type Resource, type Tenant } from '@prisma/client';
 import { creditsForBooking, formatCredits, type BookingSource } from '@switchboard/shared';
-import { AppError, conflict, notFound, validationError } from '../errors';
+import { AppError, conflict, memberDeleted, notFound, validationError } from '../errors';
 import { MINUTE_MS, formatLocal } from '../lib/time';
 import { assertFitsCapacity } from './bookingRules';
 import { InsufficientCreditsError, applyCredits } from './creditLedger';
@@ -170,6 +170,7 @@ export async function cancelBooking(tx: Tx, input: Cancellation) {
     where: { id },
     include: { resource: true, member: true },
   });
+  if (booking.member.deletedAt) throw memberDeleted();
   const refunded = input.refundPolicy(booking);
   if (refunded > 0) {
     await applyCredits(tx, {
