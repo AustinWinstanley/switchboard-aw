@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { formatCredits } from '@switchboard/shared';
 import { useCredits } from '../../api/credits';
 import { useSession } from '../../auth/AuthContext';
 import { QueryError } from '../../components/Alert';
+import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { LedgerTable } from '../../components/LedgerTable';
 import { PageLoader } from '../../components/Spinner';
+import { SendCreditsModal } from './SendCreditsModal';
 
 export function CreditsSection() {
   const { tenant } = useSession();
   const credits = useCredits();
+  const [sending, setSending] = useState(false);
 
   return (
     <Card title="Credits" description="Your balance and every change to it.">
@@ -38,7 +42,19 @@ export function CreditsSection() {
               </div>
             ))}
           </dl>
+          <div className="mb-3 flex justify-end">
+            <Button
+              variant="secondary"
+              onClick={() => setSending(true)}
+              disabled={credits.data.balance === 0}
+            >
+              Send credits
+            </Button>
+          </div>
           <LedgerTable entries={credits.data.entries} timezone={tenant.timezone} />
+          {sending && (
+            <SendCreditsModal balance={credits.data.balance} onClose={() => setSending(false)} />
+          )}
         </>
       )}
     </Card>
