@@ -44,7 +44,7 @@ Found outside the backlog.
 | UP-4 | done | There was no plan or decision log; added PLAN.md and this file. |
 | UP-5 | fixed | There was no CI; GitHub Actions now runs lint, formatting, type checks, API tests and e2e on every pull request, or only lint and formatting for changes to docs or the Claude workflows. |
 | UP-6 | deferred | Tokens stay valid after a password change. |
-| UP-7 | deferred | The JWT secret falls back to a public default in production. |
+| UP-7 | fixed | The JWT secret fell back to a public default in production, so anyone could forge a session; the API now refuses to start without a private one. |
 | UP-8 | deferred | Login attempts are not throttled. |
 | UP-9 | deferred | The welcome email contains the plaintext password. |
 | UP-10 | fixed | Regenerating an invoice deleted before creating, with no transaction. It is now atomic and can never replace a paid invoice. |
