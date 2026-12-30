@@ -197,3 +197,8 @@ make e2e     # needs the full stack running with seed data (make up && make rese
 
 API tests live in `apps/api/test` and build their own fixtures. The Playwright tests in `e2e/` log in
 with the seed accounts above.
+
+GitHub Actions runs four checks on every pull request and on `main`: `lint` (ESLint and Prettier),
+`typecheck`, `test` (API tests) and `e2e` (Playwright against the full stack with seed data). If `e2e`
+fails, the run has a `playwright-report` artifact to download. Run `pnpm format:check` to check
+formatting locally.
