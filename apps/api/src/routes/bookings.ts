@@ -77,9 +77,6 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
     if (request.user.role === 'member' && Date.parse(input.startTime) <= Date.now()) {
       throw validationError('Bookings must start in the future');
     }
-    if (input.attendeeCount > 100) {
-      throw validationError('Attendee count cannot be more than 100');
-    }
 
     const booking = await createBooking(request.user, input);
     return reply.code(201).send(booking);

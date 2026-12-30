@@ -14,7 +14,7 @@ Each change updates its own row in the same commit as the work.
 | ID | Status | Reason |
 | --- | --- | --- |
 | SW-101 | planned | Members email the front desk for every cancellation; needs the transactional writes from UP-2 first. |
-| SW-102 | planned | Fire-safety complaint; must hold for every way of making or editing a booking. |
+| SW-102 | done | Fire-safety complaint; every way of making or editing a booking now refuses more attendees than the resource's capacity. |
 | SW-103 | stretch | Useful, but builds on booking rules that must be correct first. |
 | SW-104 | planned | New bookings and the calendar are now right all year round; correcting the past Fernhill API bookings needs approval first. |
 | SW-105 | planned | Issued invoices do not add up; customers' finance teams have noticed. New invoices are fixed; correcting existing ones is next. |

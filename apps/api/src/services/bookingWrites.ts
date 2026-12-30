@@ -2,6 +2,7 @@ import { Prisma, type Booking, type Member, type Resource, type Tenant } from '@
 import { creditsForBooking, formatCredits, type BookingSource } from '@switchboard/shared';
 import { AppError, conflict, notFound, validationError } from '../errors';
 import { MINUTE_MS, formatLocal } from '../lib/time';
+import { assertFitsCapacity } from './bookingRules';
 import { InsufficientCreditsError, applyCredits } from './creditLedger';
 
 /*
@@ -76,6 +77,7 @@ export async function insertBooking(
   const member = await tx.member.findUniqueOrThrow({ where: { id: input.member.id } });
   if (!resource.isActive) throw inactiveResourceError(resource, source);
   if (!member.isActive) throw inactiveMemberError(input.member, source);
+  assertFitsCapacity(resource, input.attendeeCount);
 
   const existing = await findConflictingBooking(tx, resource.id, start, end);
   if (existing) {

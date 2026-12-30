@@ -5,7 +5,6 @@ import { validationError } from '../errors';
 import { MINUTE_MS, localHourOfDay, toLocalDate } from '../lib/time';
 
 const PAST_GRACE_MINUTES = 5;
-const MAX_ATTENDEES = 500;
 
 export function isOnSlotBoundary(instant: Date): boolean {
   return instant.getTime() % (SLOT_MINUTES * MINUTE_MS) === 0;
@@ -78,11 +77,11 @@ export function validateBookingWindow(
   return minutes;
 }
 
-export function validateAttendeeCount(attendeeCount: number): void {
-  if (!Number.isInteger(attendeeCount) || attendeeCount < 1) {
-    throw validationError('Attendee count must be at least 1');
-  }
-  if (attendeeCount > MAX_ATTENDEES) {
-    throw validationError(`Attendee count cannot be more than ${MAX_ATTENDEES}`);
+/** Check this under the resource lock, so that the capacity cannot change before the booking is saved. */
+export function assertFitsCapacity(resource: Resource, attendeeCount: number): void {
+  if (attendeeCount > resource.capacity) {
+    throw validationError(
+      `${resource.name} is too small for ${attendeeCount} attendees. Its capacity is ${resource.capacity}.`,
+    );
   }
 }
