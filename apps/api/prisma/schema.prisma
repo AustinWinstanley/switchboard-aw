@@ -65,6 +65,7 @@ model Tenant {
   @@map("tenants")
 }
 
+// The database also requires credit_balance >= 0 (see the booking_safety_constraints migration).
 model Member {
   id            String    @id @default(cuid())
   tenantId      String    @map("tenant_id")
@@ -114,6 +115,8 @@ model Resource {
   @@map("resources")
 }
 
+// The database also refuses overlapping confirmed bookings (see the booking_safety_constraints
+// migration). Prisma cannot express that here.
 model Booking {
   id            String        @id @default(cuid())
   tenantId      String        @map("tenant_id")

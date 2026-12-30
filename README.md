@@ -84,10 +84,11 @@ Public API keys:
   and invoices. Owners can also manage API keys. Only owners can edit or deactivate another owner, and a
   workspace always keeps at least one active owner.
 - **Credits.** Every change to a member's credits is a row in `credit_ledger`. `members.credit_balance`
-  is the running total and is updated whenever a ledger row is written.
+  is the running total and is updated whenever a ledger row is written. It can never go below zero.
 - **Bookings.** A booking is `confirmed` or `cancelled`. Two confirmed bookings on the same resource
-  must never overlap. Bookings start and end on the hour or half hour and cost
-  `hourly credit cost x hours`, rounded up to a whole credit.
+  must never overlap; the database also enforces this for bookings starting from November 2026.
+  Bookings start and end on the hour or half hour and cost `hourly credit cost x hours`, rounded up
+  to a whole credit.
 - **Invoices.** After each month ends an invoice is generated per workspace: the platform
   subscription plus one line per resource for the hours booked that month, plus tax. Each line is
   rounded to a cent (half up), the subtotal is the sum of the rounded lines, tax is the subtotal times

@@ -1,4 +1,4 @@
-import type { Booking, Member, Prisma, Resource, Tenant } from '@prisma/client';
+import { Prisma, type Booking, type Member, type Resource, type Tenant } from '@prisma/client';
 import { creditsForBooking, formatCredits, type BookingSource } from '@switchboard/shared';
 import { AppError, conflict } from '../errors';
 import { MINUTE_MS, formatLocal } from '../lib/time';
@@ -66,22 +66,31 @@ export async function insertBooking(
 
   const minutes = (end.getTime() - start.getTime()) / MINUTE_MS;
   const creditCost = creditsForBooking(resource.hourlyCreditCost, minutes);
-  const booking = await tx.booking.create({
-    data: {
-      tenantId: tenant.id,
-      resourceId: resource.id,
-      memberId: member.id,
-      startTime: start,
-      endTime: end,
-      attendeeCount: input.attendeeCount,
-      title: input.title?.trim() || null,
-      notes: input.notes?.trim() || null,
-      creditCost,
-      status: 'confirmed',
-      source: input.source,
-      createdById: input.createdById,
-    },
-  });
+  const booking = await tx.booking
+    .create({
+      data: {
+        tenantId: tenant.id,
+        resourceId: resource.id,
+        memberId: member.id,
+        startTime: start,
+        endTime: end,
+        attendeeCount: input.attendeeCount,
+        title: input.title?.trim() || null,
+        notes: input.notes?.trim() || null,
+        creditCost,
+        status: 'confirmed',
+        source: input.source,
+        createdById: input.createdById,
+      },
+    })
+    .catch((err: unknown) => {
+      throw isOverlapViolation(err)
+        ? conflict(
+            'BOOKING_CONFLICT',
+            `${resource.name} is already booked for some or all of that time`,
+          )
+        : err;
+    });
 
   if (creditCost === 0) {
     return { booking, balance: member.creditBalance };
@@ -168,6 +177,15 @@ async function findConflictingBooking(
     },
     orderBy: { startTime: 'asc' },
   });
+}
+
+/**
+ * The database also refuses overlapping bookings (constraint
+ * bookings_no_confirmed_overlap), for writers that do not lock the resource.
+ * Prisma has no error code for this, only the Postgres one in the message.
+ */
+function isOverlapViolation(err: unknown): boolean {
+  return err instanceof Prisma.PrismaClientUnknownRequestError && err.message.includes('23P01');
 }
 
 function conflictError(resource: Resource, tenant: Tenant, existing: Booking): AppError {
