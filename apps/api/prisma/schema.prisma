@@ -130,6 +130,9 @@ model Booking {
   notes         String?
   creditCost    Int           @map("credit_cost")
   source        String        @default("web")
+  /// True on public API bookings whose local times were converted to UTC. False on web and
+  /// admin bookings, where it means nothing, and on API bookings stored before SW-104.
+  apiTimesUtc   Boolean       @default(false) @map("api_times_utc")
   createdById   String?       @map("created_by_id")
   cancelledAt   DateTime?     @map("cancelled_at")
   cancelledById String?       @map("cancelled_by_id")
