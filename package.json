@@ -13,7 +13,8 @@
     "test": "pnpm --filter @switchboard/api test",
     "test:coverage": "pnpm --filter @switchboard/api test:coverage",
     "e2e": "playwright test",
-    "format": "prettier --write \"**/*.{ts,tsx,json,md,css}\""
+    "format": "prettier --write \"**/*.{ts,tsx,json,md,css}\"",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
