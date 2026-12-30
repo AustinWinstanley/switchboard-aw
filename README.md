@@ -152,6 +152,7 @@ Lists of bookings, members and emails are paged with `?page=&pageSize=` and retu
 | GET    | `/api/admin/bookings`            | Admin. `?from=&to=&resourceId=&memberId=&status=`                                                        |
 | GET    | `/api/admin/bookings/export`     | Admin. `?from=YYYY-MM-DD&to=YYYY-MM-DD`, both required. See [Bookings export](#bookings-export)          |
 | POST   | `/api/admin/bookings/:id/cancel` | Admin. `{ reason? }`. Refunds the booking in full                                                        |
+| GET    | `/api/admin/utilization`         | Admin. `?from=YYYY-MM-DD&to=YYYY-MM-DD`, both or neither. See [Utilization report](#utilization-report)  |
 
 `attendeeCount` cannot be more than the resource's capacity. This also applies when a booking's count is
 changed, and to bookings made through the public API.
@@ -173,6 +174,19 @@ workspace's timezone. Cancelled bookings are included.
   mark, which Excel needs to show names correctly.
 - Text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a
   spreadsheet cannot run it as a formula.
+
+#### Utilization report
+
+`GET /api/admin/utilization` (or **Utilization** in the web app) gives the percentage of each resource's
+opening hours that was booked, for every week from Monday to Sunday in the workspace's timezone.
+
+- **Range:** the last 8 full weeks by default. Other ranges are extended to whole weeks, and the response
+  gives the dates used. At most 26 weeks.
+- **Counted:** confirmed bookings, only for the time inside opening hours and inside the week. Time that
+  two bookings share counts once, so nothing exceeds 100%.
+- **Opening hours:** seven days a week. Earlier opening hours are not kept, so past weeks are measured
+  against today's. The same goes for weeks before a resource was added, which show 0%.
+- **Inactive resources** are only listed if they were booked in the range.
 
 ### Members, credits, invoices, workspace
 

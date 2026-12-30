@@ -33,6 +33,12 @@ export interface MemberListParams {
   pageSize?: number;
 }
 
+export interface UtilizationParams {
+  // Workspace-local dates, both or neither.
+  from?: string;
+  to?: string;
+}
+
 export const queryKeys = {
   me: ['auth', 'me'] as const,
   dashboard: ['dashboard'] as const,
@@ -55,6 +61,7 @@ export const queryKeys = {
   },
   // Not under `bookings`: refreshing it after a cancellation would only fail.
   cancellationQuote: (bookingId: string) => ['cancellation-quote', bookingId] as const,
+  utilization: (params: UtilizationParams) => ['utilization', params] as const,
   members: {
     all: ['members'] as const,
     list: (params: MemberListParams) => ['members', 'list', params] as const,

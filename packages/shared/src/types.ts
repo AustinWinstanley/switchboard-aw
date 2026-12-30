@@ -351,3 +351,31 @@ export interface EmailLogResponse {
   page: number;
   pageSize: number;
 }
+
+export interface WeekUtilization {
+  /** Opening hours in the week. */
+  openMinutes: number;
+  /** Booked time inside those opening hours. */
+  bookedMinutes: number;
+  /** Booked share of the opening hours, 0 to 100, rounded to one decimal. */
+  percent: number;
+}
+
+export interface ResourceUtilization {
+  id: string;
+  name: string;
+  isActive: boolean;
+  /** In the order of `weekStarts`. */
+  weeks: WeekUtilization[];
+}
+
+export interface UtilizationReport {
+  timezone: string;
+  /** Monday of the first week. */
+  from: LocalDate;
+  /** Sunday of the last week. */
+  to: LocalDate;
+  /** Monday of each week. */
+  weekStarts: LocalDate[];
+  resources: ResourceUtilization[];
+}
