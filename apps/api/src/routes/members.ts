@@ -4,6 +4,7 @@ import type { ZodTypeAny, z } from 'zod';
 import { parsePagination } from '../lib/pagination';
 import { authenticate, requireRole } from '../plugins/auth';
 import { grantCredits } from '../services/creditService';
+import { deleteMember } from '../services/memberDeletion';
 import { listMembers, parseMemberListQuery } from '../services/memberListService';
 import { createMember, getMemberDetail, updateMember } from '../services/memberService';
 
@@ -57,6 +58,11 @@ export async function memberRoutes(app: FastifyInstance): Promise<void> {
     const input = parseBody(updateMemberSchema, request.body, reply);
     if (!input) return reply;
     return updateMember(request.user, request.params.id, input);
+  });
+
+  app.delete<{ Params: IdParams }>('/members/:id', async (request, reply) => {
+    await deleteMember(request.user, request.params.id);
+    return reply.code(204).send();
   });
 
   app.post<{ Params: IdParams }>('/members/:id/credits', async (request, reply) => {

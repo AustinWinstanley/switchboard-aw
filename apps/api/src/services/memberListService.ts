@@ -53,7 +53,8 @@ export function parseMemberListQuery(query: Record<string, unknown>): MemberList
 }
 
 function matching(tenantId: string, { search, activeOnly }: MemberListQuery): Prisma.Sql {
-  const conditions = [Prisma.sql`m.tenant_id = ${tenantId}`];
+  // Deleted members only live on in old bookings and credit history.
+  const conditions = [Prisma.sql`m.tenant_id = ${tenantId}`, Prisma.sql`m.deleted_at IS NULL`];
   if (activeOnly) conditions.push(Prisma.sql`m.is_active`);
   if (search) {
     // Escaped so that % and _ match themselves.

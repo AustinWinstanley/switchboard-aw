@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 import {
   changePasswordSchema,
@@ -12,6 +13,17 @@ import { hashPassword, verifyPassword } from '../lib/password';
 import { signToken } from '../lib/tokens';
 import { authenticate } from '../plugins/auth';
 import { toAuthUser, toTenantSummary } from '../serializers';
+
+/**
+ * For updates that only match an active member. The account can be deactivated or deleted while the
+ * request is in progress, and nothing may be written back to it afterwards.
+ */
+function endSessionIfGone(err: unknown): never {
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+    throw unauthorized('Session expired, please sign in again');
+  }
+  throw err;
+}
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post('/auth/login', async (request): Promise<LoginResponse> => {
@@ -30,7 +42,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       throw new AppError(403, 'ACCOUNT_DISABLED', 'This account has been deactivated');
     }
 
-    await prisma.member.update({ where: { id: member.id }, data: { lastLoginAt: new Date() } });
+    await prisma.member
+      .update({ where: { id: member.id, isActive: true }, data: { lastLoginAt: new Date() } })
+      .catch(endSessionIfGone);
 
     const token = signToken({ sub: member.id, tenantId: member.tenantId, role: member.role });
     return {
@@ -51,15 +65,17 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.patch('/auth/me', { preHandler: authenticate }, async (request): Promise<MeResponse> => {
     const input = updateProfileSchema.parse(request.body);
-    const member = await prisma.member.update({
-      where: { id: request.user.id },
-      data: {
-        name: input.name,
-        phone: input.phone === '' ? null : input.phone,
-        company: input.company === '' ? null : input.company,
-      },
-      include: { tenant: true },
-    });
+    const member = await prisma.member
+      .update({
+        where: { id: request.user.id, isActive: true },
+        data: {
+          name: input.name,
+          phone: input.phone === '' ? null : input.phone,
+          company: input.company === '' ? null : input.company,
+        },
+        include: { tenant: true },
+      })
+      .catch(endSessionIfGone);
     return { user: toAuthUser(member), tenant: toTenantSummary(member.tenant) };
   });
 
@@ -76,10 +92,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       throw validationError('New password must be different from the current one');
     }
 
-    await prisma.member.update({
-      where: { id: member.id },
-      data: { passwordHash: await hashPassword(input.newPassword) },
-    });
+    const passwordHash = await hashPassword(input.newPassword);
+    await prisma.member
+      .update({ where: { id: member.id, isActive: true }, data: { passwordHash } })
+      .catch(endSessionIfGone);
     return reply.code(204).send();
   });
 }

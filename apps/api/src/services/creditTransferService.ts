@@ -17,6 +17,13 @@ import { InsufficientCreditsError, applyCredits } from './creditLedger';
 const recipientNotFound = () =>
   notFound('RECIPIENT_NOT_FOUND', 'No active member of this workspace has that email address');
 
+const sessionExpired = () => unauthorized('Session expired, please sign in again');
+
+/** Nobody should learn from a failed transfer that an account was deleted. */
+const ifDeleted = (replacement: () => AppError) => (err: unknown) => {
+  throw err instanceof AppError && err.code === 'MEMBER_DELETED' ? replacement() : err;
+};
+
 const insufficientCredits = (balance: number) =>
   new AppError(402, 'INSUFFICIENT_CREDITS', `You only have ${formatCredits(balance)}`);
 
@@ -71,8 +78,9 @@ function moveCredits(
   });
 
   return prisma.$transaction(async (tx) => {
-    const send = () => applyCredits(tx, change(actor.id, -amount));
-    const receive = () => applyCredits(tx, change(recipientId, amount));
+    const send = () => applyCredits(tx, change(actor.id, -amount)).catch(ifDeleted(sessionExpired));
+    const receive = () =>
+      applyCredits(tx, change(recipientId, amount)).catch(ifDeleted(recipientNotFound));
 
     // Members are always changed in ascending id order (see the lock order in bookingWrites.ts),
     // so two people sending to each other at once cannot deadlock.
@@ -88,7 +96,7 @@ function moveCredits(
 
     // Both rows are now locked. Either member may have been deactivated since the first check.
     if (!received.member.isActive) throw recipientNotFound();
-    if (!sent.member.isActive) throw unauthorized('Session expired, please sign in again');
+    if (!sent.member.isActive) throw sessionExpired();
 
     await tx.creditLedger.update({
       where: { id: sent.entry.id },

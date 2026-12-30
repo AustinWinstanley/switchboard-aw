@@ -30,6 +30,9 @@ export const notFound = (code: string, message: string) => new AppError(404, cod
 export const conflict = (code: string, message: string, details?: unknown) =>
   new AppError(409, code, message, details);
 
+export const memberDeleted = () =>
+  conflict('MEMBER_DELETED', 'This member has been deleted and cannot be changed');
+
 function formatZodIssues(error: ZodError) {
   return error.issues.map((issue) => ({
     path: issue.path.join('.'),

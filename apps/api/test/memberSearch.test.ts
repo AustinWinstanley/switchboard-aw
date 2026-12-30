@@ -214,6 +214,7 @@ describe('member list', () => {
         creditBalance: 5,
         isActive: true,
         joinedAt: ann.joinedAt.toISOString(),
+        deletedAt: null,
         bookingCount: 3,
         upcomingCount: 1,
         lastBookingAt: last.startTime.toISOString(),

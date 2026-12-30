@@ -28,7 +28,7 @@ Each change updates its own row in the same commit as the work.
 | SW-113 | planned | A customer complaint about the main workflow; measure first, then fix the cause. |
 | SW-114 | planned | Pooling credits takes an admin two manual adjustments. The transfer API is done; the web form is next. |
 | SW-115 | deferred | Breaks the rule that confirmed bookings never overlap; see [Pushback](#pushback). |
-| SW-116 | planned | A legal privacy request that must leave financial history unchanged. |
+| SW-116 | planned | A legal privacy request that must leave financial history unchanged. The API erases personal data in place; the web page follows. |
 | SW-117 | done | A runaway partner integration has already flooded the API once; a sliding window in Postgres holds each key to 60 a minute on every instance. |
 | SW-118 | deferred | Large for its value: touches 37 files. |
 
@@ -70,7 +70,7 @@ Found outside the backlog.
 1. **Paid invoices are corrected in place (SW-105).** Line amounts are the truth. Five totals rise: four by 1 cent and HPW-202609 by 2 cents. On HPW-202608 only the subtotal changes.
 2. **Past Fernhill API bookings are corrected (SW-104).** 59 were stored an hour late and will be shifted. This creates 2 historical overlaps in September 2026, so the overlap constraint covers only later bookings.
 3. **Public API times are converted to UTC on input (SW-104).** Values without an offset are workspace-local; `Z` or an explicit offset is honoured. We keep timestamp columns rather than `BIGINT` epoch: storage was already UTC, and the bug was in reading the input.
-4. **Deleted members (SW-116).** Remaining credits are frozen. Titles and notes on past bookings are cleared, because they can contain personal data.
+4. **Deleted members (SW-116).** Remaining credits are frozen. Text typed by people is cleared, because it can contain personal data: booking titles, notes and cancellation reasons, notes on credit changes, and the other member's copy of a transfer note. Amounts, dates and types stay.
 5. **Rate limits are counted in Postgres, not Redis (SW-117).** Counts are shared across API instances without adding a service.
 
 **Pending review:** should the public API also enforce opening hours and the workspace's maximum booking length? Recommended, but it may break existing partners.

@@ -1,4 +1,7 @@
 import type { CreditLedger, LedgerType, Member, Prisma } from '@prisma/client';
+import { memberDeleted } from '../errors';
+
+export const OPENING_BALANCE_NOTE = 'Starting balance';
 
 export interface CreditChange {
   tenantId: string;
@@ -25,7 +28,8 @@ export class InsufficientCreditsError extends Error {
  *
  * The balance check is part of the UPDATE, so simultaneous deductions cannot
  * take a balance below zero. If the deduction does not fit, this throws and the
- * caller's transaction must roll back.
+ * caller's transaction must roll back. The same goes for a deleted member, whose
+ * balance is frozen.
  *
  * The UPDATE locks the member row until the transaction ends. A transaction that
  * changes several members must do so in ascending id order to avoid deadlocks.
@@ -40,12 +44,14 @@ export async function applyCredits(
     where: {
       id: memberId,
       tenantId,
+      deletedAt: null,
       ...(amount < 0 ? { creditBalance: { gte: -amount } } : {}),
     },
     data: { creditBalance: { increment: amount } },
   });
   if (!member) {
     const current = await tx.member.findFirstOrThrow({ where: { id: memberId, tenantId } });
+    if (current.deletedAt) throw memberDeleted();
     throw new InsufficientCreditsError(current.creditBalance);
   }
 
