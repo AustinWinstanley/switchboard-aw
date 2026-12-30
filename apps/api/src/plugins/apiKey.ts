@@ -38,9 +38,13 @@ export async function authenticateApiKey(
   }
 
   request.apiClient = { keyId: record.id, keyName: record.name, tenant: record.tenant };
+}
 
+/** Runs after the rate limit, so that rejected requests cost no write. */
+export async function recordApiKeyUsage(request: FastifyRequest): Promise<void> {
+  // Not awaited: the client should not wait for bookkeeping.
   prisma.apiKey
-    .update({ where: { id: record.id }, data: { lastUsedAt: new Date() } })
+    .update({ where: { id: request.apiClient.keyId }, data: { lastUsedAt: new Date() } })
     .catch((err) => request.log.warn({ err }, 'failed to record api key usage'));
 }
 

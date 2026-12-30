@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { AppError, statusText } from '../errors';
 import { prisma } from '../db';
-import { authenticateApiKey } from '../plugins/apiKey';
+import { authenticateApiKey, recordApiKeyUsage } from '../plugins/apiKey';
+import { enforceApiKeyRateLimit } from '../plugins/apiKeyRateLimit';
 import { createBookingFromApi, type PublicBookingInput } from '../services/bookingService';
 
 function fail(reply: FastifyReply, statusCode: number, message: string) {
@@ -13,7 +14,10 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 export async function publicApiRoutes(app: FastifyInstance): Promise<void> {
-  app.addHook('preHandler', authenticateApiKey);
+  // Before the body is read, so malformed bodies count and rejected requests are not parsed.
+  app.addHook('onRequest', authenticateApiKey);
+  app.addHook('onRequest', enforceApiKeyRateLimit);
+  app.addHook('onRequest', recordApiKeyUsage);
 
   app.get<{ Querystring: { type?: string } }>('/resources', async (request) => {
     const tenant = request.apiClient.tenant;

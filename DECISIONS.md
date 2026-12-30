@@ -29,7 +29,7 @@ Each change updates its own row in the same commit as the work.
 | SW-114 | stretch | Admins have a workaround; needs the credit locking from UP-2. |
 | SW-115 | deferred | Breaks the rule that confirmed bookings never overlap; see [Pushback](#pushback). |
 | SW-116 | planned | A legal privacy request that must leave financial history unchanged. |
-| SW-117 | planned | A runaway partner integration has already flooded the API once. |
+| SW-117 | done | A runaway partner integration has already flooded the API once; a sliding window in Postgres holds each key to 60 a minute on every instance. |
 | SW-118 | deferred | Large for its value: touches 37 files. |
 
 ## Unplanned

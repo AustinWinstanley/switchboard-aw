@@ -88,10 +88,10 @@ export async function revokeApiKey(actor: AuthContext, keyId: string): Promise<v
   if (!record) throw httpErrors.notFound('API key not found');
   if (record.revokedAt) return;
 
-  await prisma.apiKey.update({
-    where: { id: record.id },
-    data: { revokedAt: new Date() },
-  });
+  await prisma.$transaction([
+    prisma.apiKey.update({ where: { id: record.id }, data: { revokedAt: new Date() } }),
+    prisma.apiKeyRateLimit.deleteMany({ where: { apiKeyId: record.id } }),
+  ]);
 }
 
 export async function listEmailActivity(
