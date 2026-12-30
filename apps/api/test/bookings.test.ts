@@ -145,6 +145,27 @@ describe('bookings', () => {
     expect(response.body.error.code).toBe('BOOKING_CONFLICT');
   });
 
+  it('lists own bookings for one resource', async () => {
+    const other = await createResource(tenant);
+    const book = (resourceId: string) =>
+      request(app.server)
+        .post('/api/bookings')
+        .set(authHeader(member))
+        .send({ resourceId, startTime: nyTime(4, 10), endTime: nyTime(4, 11) });
+    const wanted = await book(other.id);
+    expect(wanted.status).toBe(201);
+    expect((await book(room.id)).status).toBe(201);
+
+    const response = await request(app.server)
+      .get('/api/bookings')
+      .query({ resourceId: other.id })
+      .set(authHeader(member));
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(1);
+    expect(response.body.items.map((item: { id: string }) => item.id)).toEqual([wanted.body.id]);
+  });
+
   describe('reading a single booking', () => {
     let bookingId: string;
 

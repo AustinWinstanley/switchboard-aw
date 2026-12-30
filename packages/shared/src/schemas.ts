@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { RESOURCE_TYPES, ROLES, SUPPORTED_TIMEZONES } from './constants';
+import { MAX_CREDITS, RESOURCE_TYPES, ROLES, SUPPORTED_TIMEZONES } from './constants';
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -82,6 +82,7 @@ export const grantCreditsSchema = z.object({
   amount: z
     .number()
     .int()
+    .max(MAX_CREDITS)
     .refine((value) => value !== 0, 'Amount must not be zero'),
   type: z.enum(['purchase', 'adjustment']).default('purchase'),
   note: z.string().trim().max(280).nullable().optional(),
@@ -112,6 +113,13 @@ export type CreateApiKeyInput = z.infer<typeof createApiKeySchema>;
 
 export const generateInvoiceSchema = z.object({
   /** Billing month, `YYYY-MM`. */
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be formatted as YYYY-MM'),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be formatted as YYYY-MM')
+    // Dates outside this range cannot be calculated with.
+    .refine(
+      (month) => month >= '1000-01' && month < '9999-12',
+      'Month must be formatted as YYYY-MM',
+    ),
 });
 export type GenerateInvoiceInput = z.infer<typeof generateInvoiceSchema>;

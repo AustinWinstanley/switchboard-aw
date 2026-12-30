@@ -1,6 +1,9 @@
 export const ROLES = ['member', 'admin', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
 
+/** The largest number a credits column can hold. */
+export const MAX_CREDITS = 2_147_483_647;
+
 export const RESOURCE_TYPES = ['room', 'desk', 'equipment'] as const;
 export type ResourceType = (typeof RESOURCE_TYPES)[number];
 
