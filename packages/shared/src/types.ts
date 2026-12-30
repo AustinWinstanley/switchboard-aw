@@ -173,6 +173,8 @@ export interface LedgerEntryDto {
   bookingId: string | null;
   createdAt: IsoDateTime;
   createdByName: string | null;
+  /** The other member in a transfer: the recipient if `amount` is negative, else the sender. */
+  counterpartyName: string | null;
 }
 
 export interface MemberDetail extends MemberDto {
@@ -186,6 +188,12 @@ export interface CreditSummary {
   spent: number;
   refunded: number;
   entries: LedgerEntryDto[];
+}
+
+export interface TransferCreditsResponse {
+  /** The sender's balance after the transfer. */
+  balance: number;
+  entry: LedgerEntryDto;
 }
 
 export interface InvoiceLineItemDto {

@@ -15,19 +15,23 @@ import { InsufficientCreditsError, applyCredits } from './creditLedger';
 
 const LEDGER_PAGE_SIZE = 100;
 
-async function attachAuthors(entries: CreditLedger[]): Promise<LedgerEntryDto[]> {
-  const authorIds = [
-    ...new Set(entries.map((entry) => entry.createdById).filter((id): id is string => Boolean(id))),
-  ];
-  const authors = authorIds.length
+/** Looks up the people an entry refers to, so that a renamed or deleted member shows correctly. */
+async function attachNames(entries: CreditLedger[]): Promise<LedgerEntryDto[]> {
+  const ids = new Set(
+    entries
+      .flatMap((entry) => [entry.createdById, entry.counterpartyId])
+      .filter((id) => id !== null),
+  );
+  const members = ids.size
     ? await prisma.member.findMany({
-        where: { id: { in: authorIds } },
+        where: { id: { in: [...ids] } },
         select: { id: true, name: true },
       })
     : [];
-  const names = new Map(authors.map((author) => [author.id, author.name]));
+  const names = new Map(members.map((member) => [member.id, member.name]));
+  const nameOf = (id: string | null) => (id ? (names.get(id) ?? null) : null);
   return entries.map((entry) =>
-    toLedgerEntryDto(entry, entry.createdById ? (names.get(entry.createdById) ?? null) : null),
+    toLedgerEntryDto(entry, nameOf(entry.createdById), nameOf(entry.counterpartyId)),
   );
 }
 
@@ -40,7 +44,7 @@ export async function getLedgerForMember(
     orderBy: { createdAt: 'desc' },
     take: limit,
   });
-  return attachAuthors(entries);
+  return attachNames(entries);
 }
 
 export async function getCreditSummary(actor: AuthContext): Promise<CreditSummary> {

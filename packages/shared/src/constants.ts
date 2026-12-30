@@ -7,7 +7,7 @@ export type ResourceType = (typeof RESOURCE_TYPES)[number];
 export const BOOKING_STATUSES = ['confirmed', 'cancelled'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
-export const LEDGER_TYPES = ['purchase', 'booking', 'refund', 'adjustment'] as const;
+export const LEDGER_TYPES = ['purchase', 'booking', 'refund', 'adjustment', 'transfer'] as const;
 export type LedgerType = (typeof LEDGER_TYPES)[number];
 
 export const INVOICE_STATUSES = ['draft', 'issued', 'paid'] as const;
@@ -75,4 +75,5 @@ export const LEDGER_TYPE_LABELS: Record<LedgerType, string> = {
   booking: 'Booking',
   refund: 'Refund',
   adjustment: 'Adjustment',
+  transfer: 'Transfer',
 };

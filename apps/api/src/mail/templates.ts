@@ -60,6 +60,40 @@ export function creditsAddedEmail(
   return { to: member.email, subject: `Credits updated at ${tenantName}`, text, html };
 }
 
+export function creditsReceivedEmail(
+  member: Recipient,
+  transfer: {
+    senderName: string;
+    tenantName: string;
+    amount: number;
+    newBalance: number;
+    note?: string | null;
+  },
+): MailMessage {
+  const { senderName, tenantName, note } = transfer;
+  const amount = formatCredits(transfer.amount);
+  const newBalance = formatCredits(transfer.newBalance);
+  const text = [
+    `Hi ${member.name},`,
+    '',
+    `${senderName} sent you ${amount} at ${tenantName}.`,
+    note ? `Note: ${note}` : null,
+    `Your balance is now ${newBalance}.`,
+  ]
+    .filter((line) => line !== null)
+    .join('\n');
+  const html = wrapHtml(
+    'You received credits',
+    `<p>Hi ${escapeHtml(member.name)},</p>
+     <p>${escapeHtml(senderName)} sent you <strong>${amount}</strong> at ${escapeHtml(tenantName)}.</p>
+     ${note ? `<p>Note: ${escapeHtml(note)}</p>` : ''}
+     <p>Your balance is now <strong>${newBalance}</strong>.</p>`,
+    `${tenantName} · powered by Switchboard`,
+  );
+  // The subject is kept in the email log, so it does not name anyone.
+  return { to: member.email, subject: `You received credits at ${tenantName}`, text, html };
+}
+
 export function invoiceIssuedEmail(
   contactEmail: string,
   tenantName: string,

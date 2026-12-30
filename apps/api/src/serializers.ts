@@ -119,6 +119,7 @@ export function toBookingDto(booking: BookingWithNames): BookingDto {
 export function toLedgerEntryDto(
   entry: CreditLedger,
   createdByName: string | null = null,
+  counterpartyName: string | null = null,
 ): LedgerEntryDto {
   return {
     id: entry.id,
@@ -128,6 +129,7 @@ export function toLedgerEntryDto(
     bookingId: entry.bookingId,
     createdAt: entry.createdAt.toISOString(),
     createdByName,
+    counterpartyName,
   };
 }
 

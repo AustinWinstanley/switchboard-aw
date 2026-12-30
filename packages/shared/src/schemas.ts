@@ -88,6 +88,13 @@ export const grantCreditsSchema = z.object({
 });
 export type GrantCreditsInput = z.infer<typeof grantCreditsSchema>;
 
+export const transferCreditsSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  amount: z.number().int().positive(),
+  note: z.string().trim().max(280).nullable().optional(),
+});
+export type TransferCreditsInput = z.infer<typeof transferCreditsSchema>;
+
 export const tenantSettingsSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   contactEmail: z.string().trim().email().optional(),
