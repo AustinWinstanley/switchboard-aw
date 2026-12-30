@@ -1,4 +1,4 @@
-import type { Member } from '@prisma/client';
+import type { Member, Prisma } from '@prisma/client';
 import {
   ROLE_RANK,
   type CreateMemberInput,
@@ -15,11 +15,16 @@ import { welcomeEmail } from '../mail/templates';
 import type { AuthContext } from '../plugins/auth';
 import { toBookingDto, toMemberDto } from '../serializers';
 import { getLedgerForMember } from './creditService';
+import { assertAnotherActiveOwner, lockWorkspaceOwnership } from './ownerGuard';
 
 const RECENT_BOOKINGS = 10;
 
-async function findMember(tenantId: string, memberId: string): Promise<Member> {
-  const member = await prisma.member.findFirst({ where: { id: memberId, tenantId } });
+async function findMember(
+  tenantId: string,
+  memberId: string,
+  db: Prisma.TransactionClient = prisma,
+): Promise<Member> {
+  const member = await db.member.findFirst({ where: { id: memberId, tenantId } });
   if (!member) throw httpErrors.notFound('Member not found');
   return member;
 }
@@ -136,38 +141,45 @@ export async function updateMember(
   memberId: string,
   input: UpdateMemberInput,
 ): Promise<MemberDto> {
-  const member = await findMember(actor.tenantId, memberId);
+  const updated = await prisma.$transaction(async (tx) => {
+    await lockWorkspaceOwnership(tx, actor.tenantId);
+    const member = await findMember(actor.tenantId, memberId, tx);
+    assertMayUpdate(actor, member, input);
 
-  if (input.role !== undefined && input.role !== member.role) {
-    if (member.id === actor.id) {
-      throw httpErrors.badRequest('You cannot change your own role');
-    }
-    if (actor.role !== 'owner' && (member.role === 'owner' || input.role === 'owner')) {
-      throw httpErrors.forbidden('Only owners can grant or remove the owner role');
-    }
-    if (member.role === 'owner') {
-      const owners = await prisma.member.count({
-        where: { tenantId: actor.tenantId, role: 'owner', isActive: true },
-      });
-      if (owners <= 1) {
-        throw httpErrors.badRequest('A workspace must keep at least one owner');
-      }
-    }
-  }
+    const losesOwner =
+      member.role === 'owner' &&
+      ((input.role !== undefined && input.role !== 'owner') || input.isActive === false);
+    if (losesOwner) await assertAnotherActiveOwner(tx, member);
 
-  if (input.isActive === false && member.id === actor.id) {
-    throw httpErrors.badRequest('You cannot deactivate your own account');
-  }
-
-  const updated = await prisma.member.update({
-    where: { id: member.id },
-    data: {
-      name: input.name,
-      role: input.role,
-      phone: input.phone,
-      company: input.company,
-      isActive: input.isActive,
-    },
+    return tx.member.update({
+      where: { id: member.id },
+      data: {
+        name: input.name,
+        role: input.role,
+        phone: input.phone,
+        company: input.company,
+        isActive: input.isActive,
+      },
+    });
   });
   return toMemberDto(updated);
+}
+
+function assertMayUpdate(actor: AuthContext, member: Member, input: UpdateMemberInput): void {
+  const changesRole = input.role !== undefined && input.role !== member.role;
+
+  if (member.id === actor.id) {
+    if (changesRole) throw httpErrors.badRequest('You cannot change your own role');
+    if (input.isActive === false) {
+      throw httpErrors.badRequest('You cannot deactivate your own account');
+    }
+  }
+  if (actor.role !== 'owner') {
+    if (member.role === 'owner') {
+      throw httpErrors.forbidden("Only owners can change an owner's account");
+    }
+    if (changesRole && input.role === 'owner') {
+      throw httpErrors.forbidden('Only owners can grant the owner role');
+    }
+  }
 }

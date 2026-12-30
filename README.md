@@ -81,7 +81,8 @@ Public API keys:
 ## How it works
 
 - **Roles.** `member`, `admin` and `owner`, per workspace. Admins manage resources, members, credits
-  and invoices. Owners can also manage API keys.
+  and invoices. Owners can also manage API keys. Only owners can edit or deactivate another owner, and a
+  workspace always keeps at least one active owner.
 - **Credits.** Every change to a member's credits is a row in `credit_ledger`. `members.credit_balance`
   is the running total and is updated whenever a ledger row is written.
 - **Bookings.** A booking is `confirmed` or `cancelled`. Two confirmed bookings on the same resource
