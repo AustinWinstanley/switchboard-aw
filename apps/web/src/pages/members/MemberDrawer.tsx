@@ -19,6 +19,7 @@ import { useToast } from '../../components/Toast';
 import { formatDateTime, formatDay, formatTime } from '../../lib/dates';
 import { blankToNull, toNumber, useForm } from '../../lib/forms';
 import { assignableRoles } from './AddMemberModal';
+import { DeleteMemberButton } from './DeleteMemberButton';
 
 interface MemberDrawerProps {
   memberId: string;
@@ -31,9 +32,12 @@ const CREDIT_TYPES = [
 ];
 
 export function MemberDrawer({ memberId, onClose }: MemberDrawerProps) {
-  const { tenant } = useSession();
+  const { tenant, user, isOwner } = useSession();
   const member = useMember(memberId);
   const data = member.data;
+  // Only reachable from a list that was loaded before someone else deleted them.
+  const isDeleted = data?.deletedAt != null;
+  const mayDelete = data && !isDeleted && data.id !== user.id && (isOwner || data.role !== 'owner');
 
   return (
     <Drawer
@@ -62,14 +66,18 @@ export function MemberDrawer({ memberId, onClose }: MemberDrawerProps) {
             available · joined {formatDay(member.data.joinedAt, tenant.timezone)}
           </p>
 
-          <DrawerSection title="Profile">
-            {/* Remount when another member is opened so the form picks up their details. */}
-            <ProfileForm key={member.data.id} member={member.data} />
-          </DrawerSection>
+          {!isDeleted && (
+            <>
+              <DrawerSection title="Profile">
+                {/* Remount when another member is opened so the form picks up their details. */}
+                <ProfileForm key={member.data.id} member={member.data} />
+              </DrawerSection>
 
-          <DrawerSection title="Adjust credits">
-            <AdjustCreditsForm member={member.data} />
-          </DrawerSection>
+              <DrawerSection title="Adjust credits">
+                <AdjustCreditsForm member={member.data} />
+              </DrawerSection>
+            </>
+          )}
 
           <DrawerSection title="Credit ledger">
             <LedgerTable entries={member.data.ledger} timezone={tenant.timezone} />
@@ -98,6 +106,12 @@ export function MemberDrawer({ memberId, onClose }: MemberDrawerProps) {
               ))}
             </ul>
           </DrawerSection>
+
+          {mayDelete && (
+            <DrawerSection title="Delete member">
+              <DeleteMemberButton member={member.data} onDeleted={onClose} />
+            </DrawerSection>
+          )}
         </div>
       )}
     </Drawer>
