@@ -206,6 +206,28 @@ export interface InvoiceLineItemDto {
   amount: number;
 }
 
+export interface InvoiceFigures {
+  subtotal: number;
+  tax: number;
+  total: number;
+}
+
+export interface InvoiceCorrectionDto {
+  /** Its own reference, such as `HPW-202609-C1`. */
+  number: string;
+  /**
+   * True if the invoice itself now shows the corrected figures. False if it was already paid: it
+   * still shows the original ones, and this entry is the only place with the corrected ones.
+   */
+  invoiceChanged: boolean;
+  original: InvoiceFigures;
+  corrected: InvoiceFigures;
+  /** Corrected minus original, so negative if the invoice was too high. */
+  difference: InvoiceFigures;
+  reason: string;
+  createdAt: IsoDateTime;
+}
+
 export interface InvoiceDto {
   id: string;
   number: string;
@@ -218,6 +240,8 @@ export interface InvoiceDto {
   currency: string;
   issuedAt: IsoDateTime | null;
   paidAt: IsoDateTime | null;
+  /** Null unless the invoice did not add up when it was issued. */
+  correction: InvoiceCorrectionDto | null;
 }
 
 export interface InvoiceDetail extends InvoiceDto {

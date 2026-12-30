@@ -1,4 +1,4 @@
-import type { Invoice, InvoiceLineItem, Prisma, Resource, Tenant } from '@prisma/client';
+import type { Invoice, Prisma, Resource, Tenant } from '@prisma/client';
 import { formatHours, formatMoney, type InvoiceDetail, type InvoiceDto } from '@switchboard/shared';
 import { prisma } from '../db';
 import { httpErrors } from '../lib/httpErrors';
@@ -7,6 +7,13 @@ import { HOUR_MS, isMonth, monthRange } from '../lib/time';
 import { sendMail } from '../mail/mailer';
 import { invoiceIssuedEmail } from '../mail/templates';
 import { toInvoiceDetail, toInvoiceDto } from '../serializers';
+
+const invoiceDetailInclude = {
+  lineItems: true,
+  correction: true,
+} satisfies Prisma.InvoiceInclude;
+
+type SavedInvoice = Prisma.InvoiceGetPayload<{ include: typeof invoiceDetailInclude }>;
 
 interface DraftLine {
   resourceId: string | null;
@@ -90,7 +97,7 @@ function paidInvoiceConflict(invoice: Invoice): Error {
 async function saveInvoice(
   data: Prisma.InvoiceUncheckedCreateInput,
   replaced: Invoice | null,
-): Promise<Invoice & { lineItems: InvoiceLineItem[] }> {
+): Promise<SavedInvoice> {
   return prisma.$transaction(async (tx) => {
     if (replaced) {
       const { count } = await tx.invoice.deleteMany({
@@ -104,7 +111,7 @@ async function saveInvoice(
         );
       }
     }
-    return tx.invoice.create({ data, include: { lineItems: true } });
+    return tx.invoice.create({ data, include: invoiceDetailInclude });
   });
 }
 
@@ -195,6 +202,7 @@ export async function generateInvoiceForMonth(
 export async function listInvoices(tenantId: string): Promise<InvoiceDto[]> {
   const invoices = await prisma.invoice.findMany({
     where: { tenantId },
+    include: { correction: true },
     orderBy: { periodStart: 'desc' },
   });
   return invoices.map(toInvoiceDto);
@@ -203,7 +211,7 @@ export async function listInvoices(tenantId: string): Promise<InvoiceDto[]> {
 export async function getInvoice(tenantId: string, invoiceId: string): Promise<InvoiceDetail> {
   const invoice = await prisma.invoice.findFirst({
     where: { id: invoiceId, tenantId },
-    include: { lineItems: true },
+    include: invoiceDetailInclude,
   });
   if (!invoice) throw httpErrors.notFound('Invoice not found');
   return toInvoiceDetail(invoice);
@@ -216,7 +224,10 @@ export async function markInvoicePaid(tenantId: string, invoiceId: string): Prom
     data: { status: 'paid', paidAt: new Date() },
   });
 
-  const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, tenantId } });
+  const invoice = await prisma.invoice.findFirst({
+    where: { id: invoiceId, tenantId },
+    include: { correction: true },
+  });
   if (!invoice) throw httpErrors.notFound('Invoice not found');
   if (count === 0) {
     throw httpErrors.conflict(`Invoice ${invoice.number} is already marked as paid`);

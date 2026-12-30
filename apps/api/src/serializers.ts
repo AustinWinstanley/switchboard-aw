@@ -4,6 +4,7 @@ import type {
   CreditLedger,
   EmailLog,
   Invoice,
+  InvoiceCorrection,
   InvoiceLineItem,
   Member,
   Resource,
@@ -15,6 +16,7 @@ import type {
   BookingDto,
   BookingSource,
   EmailLogDto,
+  InvoiceCorrectionDto,
   InvoiceDetail,
   InvoiceDto,
   LedgerEntryDto,
@@ -134,7 +136,33 @@ export function toLedgerEntryDto(
   };
 }
 
-export function toInvoiceDto(invoice: Invoice): InvoiceDto {
+function toInvoiceCorrectionDto(correction: InvoiceCorrection): InvoiceCorrectionDto {
+  return {
+    number: correction.number,
+    invoiceChanged: correction.invoiceChanged,
+    original: {
+      subtotal: correction.originalSubtotal,
+      tax: correction.originalTax,
+      total: correction.originalTotal,
+    },
+    corrected: {
+      subtotal: correction.correctedSubtotal,
+      tax: correction.correctedTax,
+      total: correction.correctedTotal,
+    },
+    difference: {
+      subtotal: correction.subtotalDifference,
+      tax: correction.taxDifference,
+      total: correction.totalDifference,
+    },
+    reason: correction.reason,
+    createdAt: correction.createdAt.toISOString(),
+  };
+}
+
+type InvoiceWithCorrection = Invoice & { correction: InvoiceCorrection | null };
+
+export function toInvoiceDto(invoice: InvoiceWithCorrection): InvoiceDto {
   return {
     id: invoice.id,
     number: invoice.number,
@@ -147,11 +175,12 @@ export function toInvoiceDto(invoice: Invoice): InvoiceDto {
     currency: invoice.currency,
     issuedAt: invoice.issuedAt ? invoice.issuedAt.toISOString() : null,
     paidAt: invoice.paidAt ? invoice.paidAt.toISOString() : null,
+    correction: invoice.correction ? toInvoiceCorrectionDto(invoice.correction) : null,
   };
 }
 
 export function toInvoiceDetail(
-  invoice: Invoice & { lineItems: InvoiceLineItem[] },
+  invoice: InvoiceWithCorrection & { lineItems: InvoiceLineItem[] },
 ): InvoiceDetail {
   return {
     ...toInvoiceDto(invoice),
