@@ -2,6 +2,7 @@ import type { Resource, Tenant } from '@prisma/client';
 import { formatHours, formatMoney, type InvoiceDetail, type InvoiceDto } from '@switchboard/shared';
 import { prisma } from '../db';
 import { httpErrors } from '../lib/httpErrors';
+import { calculateInvoiceTotals } from '../lib/invoiceTotals';
 import { HOUR_MS, isMonth, monthRange } from '../lib/time';
 import { sendMail } from '../mail/mailer';
 import { invoiceIssuedEmail } from '../mail/templates';
@@ -18,10 +19,6 @@ interface UsageRow {
   resource: Resource;
   hours: number;
   bookings: number;
-}
-
-function roundToCents(amount: number): number {
-  return Math.round(amount * 100) / 100;
 }
 
 function invoiceNumber(tenant: Tenant, month: string): string {
@@ -113,13 +110,7 @@ export async function generateInvoiceForMonth(
 
   const usage = await collectUsage(tenant, period.start, period.end);
   const lines = buildLines(tenant, usage);
-
-  let subtotal = 0;
-  for (const line of lines) {
-    subtotal += line.quantity * line.unitPrice;
-  }
-  const tax = subtotal * tenant.taxRate;
-  const total = subtotal + tax;
+  const { lineAmounts, subtotal, tax, total } = calculateInvoiceTotals(lines, tenant.taxRate);
 
   if (existing) {
     await prisma.invoice.delete({ where: { id: existing.id } });
@@ -133,9 +124,9 @@ export async function generateInvoiceForMonth(
       periodEnd,
       status: 'issued',
       currency: tenant.currency,
-      subtotal: roundToCents(subtotal),
-      tax: roundToCents(tax),
-      total: roundToCents(total),
+      subtotal,
+      tax,
+      total,
       taxRate: tenant.taxRate,
       taxLabel: tenant.taxLabel,
       issuedAt: options.issuedAt ?? new Date(),
@@ -145,7 +136,7 @@ export async function generateInvoiceForMonth(
           description: line.description,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
-          amount: roundToCents(line.quantity * line.unitPrice),
+          amount: lineAmounts[index],
           sortOrder: index,
         })),
       },

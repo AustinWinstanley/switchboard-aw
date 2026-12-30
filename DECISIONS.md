@@ -17,7 +17,7 @@ Each change updates its own row in the same commit as the work.
 | SW-102 | planned | Fire-safety complaint; must hold for every way of making or editing a booking. |
 | SW-103 | stretch | Useful, but builds on booking rules that must be correct first. |
 | SW-104 | planned | Public API reads local times as UTC, so bookings are an hour late during British Summer Time. |
-| SW-105 | planned | Issued invoices do not add up; customers' finance teams have noticed. |
+| SW-105 | planned | Issued invoices do not add up; customers' finance teams have noticed. New invoices are fixed; correcting existing ones is next. |
 | SW-106 | planned | Self-contained reporting need with clear criteria. |
 | SW-107 | planned | The Members page loads everyone, which will not suit workspaces with 2,000+ members. |
 | SW-108 | deferred | Large, and relies on cancellation and safe concurrent booking being settled first. |
