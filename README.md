@@ -143,8 +143,8 @@ workspace's timezone. Cancelled bookings are included.
 - **Start and End** are workspace-local, as `YYYY-MM-DD HH:MM`. They carry no UTC offset, so the hour
   that repeats when clocks go back looks the same both times.
 - **Credits** is what the booking cost. Refunds are not taken off for cancelled bookings.
-- **Encoding:** UTF-8 with a byte order mark, which Excel needs to show names correctly. A script
-  should skip the mark (in Python, `encoding='utf-8-sig'`) or it becomes part of the first header.
+- **Encoding:** the API sends plain UTF-8. The file saved by the web app also starts with a byte order
+  mark, which Excel needs to show names correctly.
 - Text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a
   spreadsheet cannot run it as a formula.
 

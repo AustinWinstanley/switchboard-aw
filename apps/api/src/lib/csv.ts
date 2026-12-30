@@ -1,6 +1,3 @@
-/** Excel only reads a CSV file as UTF-8 when it starts with a byte order mark. */
-export const UTF8_BOM = '\uFEFF';
-
 const NEEDS_QUOTES = /[",\r\n]/;
 // Spreadsheets run text that starts with one of these as a formula.
 const FORMULA_START = /^[=+\-@\t\r]/;

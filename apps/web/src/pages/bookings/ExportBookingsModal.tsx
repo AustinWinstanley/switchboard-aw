@@ -11,6 +11,9 @@ import { isLocalDate } from '../../lib/dates';
 import type { FieldErrors } from '../../lib/forms';
 import { saveFile } from '../../lib/saveFile';
 
+// Excel only reads a CSV file as UTF-8 when it starts with a byte order mark.
+const UTF8_BOM = '\uFEFF';
+
 interface ExportBookingsModalProps {
   // The page's date filters, as a starting point. Either may be blank.
   initialFrom: string;
@@ -39,7 +42,7 @@ export function ExportBookingsModal({ initialFrom, initialTo, onClose }: ExportB
       { from, to },
       {
         onSuccess: ({ blob, name }) => {
-          saveFile(blob, name ?? 'bookings.csv');
+          saveFile(new Blob([UTF8_BOM, blob], { type: blob.type }), name ?? 'bookings.csv');
           toast.success('Bookings exported');
           onClose();
         },

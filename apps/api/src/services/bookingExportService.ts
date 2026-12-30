@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../db';
 import { validationError } from '../errors';
-import { UTF8_BOM, csvRow } from '../lib/csv';
+import { csvRow } from '../lib/csv';
 import {
   addDaysToLocalDate,
   endOfLocalDay,
@@ -74,7 +74,7 @@ export async function exportBookingsCsv(
   const firstBatch = await readBatch(actor.tenantId, start, end);
 
   async function* chunks() {
-    yield UTF8_BOM + csvRow(COLUMNS);
+    yield csvRow(COLUMNS);
     let batch = firstBatch;
     while (batch.length > 0) {
       yield batch.map((booking) => toRow(booking, timezone)).join('');

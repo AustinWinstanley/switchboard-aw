@@ -12,7 +12,6 @@ import {
   resetDatabase,
 } from './helpers';
 
-const BOM = '\uFEFF';
 const HEADER =
   'Booking ID,Resource,Member name,Member email,Start,End,Attendees,Status,Credits\r\n';
 
@@ -90,16 +89,18 @@ describe('bookings export', () => {
     expect(response.headers['content-disposition']).toBe(
       'attachment; filename="bookings-2026-10-01-to-2026-10-31.csv"',
     );
+    // No byte order mark: it would become part of the first header for a script.
+    expect((response.body as string).startsWith('Booking ID,')).toBe(true);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toBe(
-      `${BOM}${HEADER}${booking.id},Atrium,Theo Lindqvist,theo@example.com,2026-10-14 14:30,2026-10-14 15:30,3,confirmed,6\r\n`,
+      `${HEADER}${booking.id},Atrium,Theo Lindqvist,theo@example.com,2026-10-14 14:30,2026-10-14 15:30,3,confirmed,6\r\n`,
     );
   });
 
   it('returns only the header row when nothing matches', async () => {
     const response = await download(admin, { from: '2026-10-01', to: '2026-10-31' });
     expect(response.status).toBe(200);
-    expect(response.body).toBe(`${BOM}${HEADER}`);
+    expect(response.body).toBe(HEADER);
   });
 
   it('includes cancelled bookings with their status', async () => {
