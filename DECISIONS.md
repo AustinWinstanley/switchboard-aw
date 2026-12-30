@@ -52,7 +52,7 @@ Found outside the backlog.
 | UP-12 | deferred | The monthly invoice job runs at 00:00 UTC on the 1st, which bills New York a month late. |
 | UP-13 | fixed | The booking route had its own 8-hour maximum, ignoring a higher workspace setting; the workspace setting now decides. |
 | UP-14 | deferred | The documented `GET /api/bookings?resourceId=` filter is ignored. |
-| UP-15 | deferred | The README lists routes that do not exist. |
+| UP-15 | fixed | The README listed routes and parameters that do not exist, and left out others that do; it now matches the registered routes. |
 | UP-16 | deferred | Several kinds of bad input return 500 instead of a 4xx error. |
 | UP-17 | deferred | The calendar shows member names and booking titles to all members. |
 | UP-18 | deferred | Edit is offered on past bookings. |
